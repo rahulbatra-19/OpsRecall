@@ -9,18 +9,18 @@
   --surface-muted: #f0f7f2;
   --surface-hover: #e6f1ea;
   --border: #d7e7dd;
-  --border-strong: #bdd6c7;
+  --border-strong: #a8c9b5;
   --muted: #4f6356;
   --muted-soft: #7a8f83;
-  --accent: #16a34a;
-  --accent-hover: #15803d;
+  --accent: #15803d;
+  --accent-hover: #166534;
   --accent-foreground: #ffffff;
-  --accent-soft: #dcfbe6;
-  --glow: #4ade80;
+  --accent-soft: #c9ead6;
+  --glow: #22c55e;
   --danger-bg: #fff1f2;
   --danger-border: #fecdd3;
   --danger-text: #be123c;
-  --shadow: 0 1px 2px rgb(15 23 18 / 0.05), 0 12px 30px rgb(22 163 74 / 0.12);
+  --shadow: 0 1px 2px rgb(15 23 18 / 0.05), 0 12px 30px rgb(21 128 61 / 0.14);
 }
 
 [data-resolved-theme="dark"] {

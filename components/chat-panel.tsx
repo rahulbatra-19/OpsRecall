@@ -7,34 +7,36 @@ import { MOCK_MEMBER } from "@/lib/mock-member";
 import type { ChatMessage } from "@/lib/types";
 
 interface ChatPanelProps {
-  messages: ChatMessage[];
-  draft: string;
-  isSending: boolean;
-  isTyping: boolean;
-  hasDocuments: boolean;
-  suggestions: readonly string[];
-  onDraftChange: (value: string) => void;
-  onSend: () => void;
-  onSuggestionSelect: (value: string) => void;
+  chatMessages: ChatMessage[];
+  composerMessage: string;
+  isSendingMessage: boolean;
+  isAssistantTyping: boolean;
+  memberHasDocuments: boolean;
+  suggestedQuestions: readonly string[];
+  onComposerMessageChange: (message: string) => void;
+  onSendMessage: () => void;
+  onSuggestedQuestionSelect: (question: string) => void;
 }
 
 export function ChatPanel({
-  messages,
-  draft,
-  isSending,
-  isTyping,
-  hasDocuments,
-  suggestions,
-  onDraftChange,
-  onSend,
-  onSuggestionSelect,
+  chatMessages,
+  composerMessage,
+  isSendingMessage,
+  isAssistantTyping,
+  memberHasDocuments,
+  suggestedQuestions,
+  onComposerMessageChange,
+  onSendMessage,
+  onSuggestedQuestionSelect,
 }: ChatPanelProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const conversationEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, isTyping]);
+    conversationEndRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "end",
+    });
+  }, [chatMessages, isAssistantTyping]);
 
   return (
     <div className="flex min-h-[32rem] flex-1 flex-col overflow-hidden md:min-h-[calc(100vh-13rem)]">
@@ -55,13 +57,12 @@ export function ChatPanel({
       </div>
 
       <div
-        ref={scrollRef}
         className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5"
         role="log"
         aria-live="polite"
         aria-relevant="additions"
       >
-        {!hasDocuments ? (
+        {!memberHasDocuments ? (
           <div className="rounded-xl border border-dashed border-border-strong bg-surface-muted px-4 py-6 text-center">
             <p className="text-sm font-medium text-foreground">No documents yet</p>
             <p className="mt-1 text-sm text-muted">
@@ -70,11 +71,11 @@ export function ChatPanel({
           </div>
         ) : null}
 
-        {messages.map((message) => (
-          <ChatMessageBubble key={message.id} message={message} />
+        {chatMessages.map((chatMessage) => (
+          <ChatMessageBubble key={chatMessage.id} message={chatMessage} />
         ))}
 
-        {isTyping ? (
+        {isAssistantTyping ? (
           <div aria-live="polite" className="flex justify-start">
             <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-md border border-border/80 bg-surface-muted px-4 py-3 text-sm text-muted">
               <span className="flex gap-1">
@@ -86,17 +87,17 @@ export function ChatPanel({
             </div>
           </div>
         ) : null}
-        <div ref={bottomRef} />
+        <div ref={conversationEndRef} />
       </div>
 
       <ChatComposer
-        draft={draft}
-        isSending={isSending}
-        disabled={!hasDocuments}
-        suggestions={suggestions}
-        onDraftChange={onDraftChange}
-        onSend={onSend}
-        onSuggestionSelect={onSuggestionSelect}
+        composerMessage={composerMessage}
+        isSendingMessage={isSendingMessage}
+        disabled={!memberHasDocuments}
+        suggestedQuestions={suggestedQuestions}
+        onComposerMessageChange={onComposerMessageChange}
+        onSendMessage={onSendMessage}
+        onSuggestedQuestionSelect={onSuggestedQuestionSelect}
       />
     </div>
   );

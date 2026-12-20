@@ -3,40 +3,51 @@
 import type { WorkspaceMode } from "@/lib/types";
 
 interface WorkspaceModeTabsProps {
-  mode: WorkspaceMode;
-  onChange: (mode: WorkspaceMode) => void;
+  workspaceMode: WorkspaceMode;
+  onWorkspaceModeChange: (workspaceMode: WorkspaceMode) => void;
 }
 
-const MODES: { value: WorkspaceMode; label: string; hint: string }[] = [
-  { value: "chat", label: "Chat", hint: "Conversational answers" },
-  { value: "search", label: "Search", hint: "One-shot lookup" },
+const WORKSPACE_MODES: {
+  value: WorkspaceMode;
+  label: string;
+  description: string;
+}[] = [
+  { value: "chat", label: "Chat", description: "Conversational answers" },
+  { value: "search", label: "Search", description: "One-shot lookup" },
 ];
 
-export function WorkspaceModeTabs({ mode, onChange }: WorkspaceModeTabsProps) {
+export function WorkspaceModeTabs({
+  workspaceMode,
+  onWorkspaceModeChange,
+}: WorkspaceModeTabsProps) {
   return (
     <div
       role="tablist"
       aria-label="Workspace mode"
       className="inline-flex rounded-xl border border-border bg-surface-muted p-1"
     >
-      {MODES.map((item) => {
-        const selected = mode === item.value;
+      {WORKSPACE_MODES.map((workspaceModeOption) => {
+        const isSelected = workspaceMode === workspaceModeOption.value;
 
         return (
           <button
-            key={item.value}
+            key={workspaceModeOption.value}
             type="button"
             role="tab"
-            aria-selected={selected}
-            onClick={() => onChange(item.value)}
+            aria-selected={isSelected}
+            onClick={() => onWorkspaceModeChange(workspaceModeOption.value)}
             className={`rounded-lg px-3 py-2 text-left sm:px-4 ${
-              selected
+              isSelected
                 ? "bg-surface text-foreground shadow-panel"
                 : "text-muted hover:text-foreground"
             }`}
           >
-            <span className="block text-sm font-medium">{item.label}</span>
-            <span className="hidden text-xs text-muted sm:block">{item.hint}</span>
+            <span className="block text-sm font-medium">
+              {workspaceModeOption.label}
+            </span>
+            <span className="hidden text-xs text-muted sm:block">
+              {workspaceModeOption.description}
+            </span>
           </button>
         );
       })}

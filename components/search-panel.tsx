@@ -5,20 +5,20 @@ import { SearchResults } from "@/components/search-results";
 import type { SearchResult, SearchStatus } from "@/lib/types";
 
 interface SearchPanelProps {
-  query: string;
+  searchQuery: string;
   searchStatus: SearchStatus;
   searchResult: SearchResult | null;
-  searchError: string | null;
-  onQueryChange: (value: string) => void;
+  searchErrorMessage: string | null;
+  onSearchQueryChange: (query: string) => void;
   onSearch: () => void;
 }
 
 export function SearchPanel({
-  query,
+  searchQuery,
   searchStatus,
   searchResult,
-  searchError,
-  onQueryChange,
+  searchErrorMessage,
+  onSearchQueryChange,
   onSearch,
 }: SearchPanelProps) {
   return (
@@ -37,16 +37,16 @@ export function SearchPanel({
       </div>
 
       <SearchInput
-        query={query}
+        searchQuery={searchQuery}
         isSearching={searchStatus === "loading"}
-        onQueryChange={onQueryChange}
+        onSearchQueryChange={onSearchQueryChange}
         onSearch={onSearch}
       />
 
       <SearchResults
-        status={searchStatus}
-        result={searchResult}
-        errorMessage={searchError}
+        searchStatus={searchStatus}
+        searchResult={searchResult}
+        errorMessage={searchErrorMessage}
       />
     </div>
   );

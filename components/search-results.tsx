@@ -2,26 +2,26 @@ import { formatRelevanceScore } from "@/lib/format";
 import type { SearchResult, SearchStatus } from "@/lib/types";
 
 interface SearchResultsProps {
-  status: SearchStatus;
-  result: SearchResult | null;
+  searchStatus: SearchStatus;
+  searchResult: SearchResult | null;
   errorMessage: string | null;
 }
 
 export function SearchResults({
-  status,
-  result,
+  searchStatus,
+  searchResult,
   errorMessage,
 }: SearchResultsProps) {
-  if (status === "idle") {
+  if (searchStatus === "idle") {
     return (
-      <EmptyState
+      <EmptySearchState
         title="Ask a question to get started"
         description="OpsRecall will generate an answer and show the source passages it used."
       />
     );
   }
 
-  if (status === "loading") {
+  if (searchStatus === "loading") {
     return (
       <div
         role="status"
@@ -36,7 +36,7 @@ export function SearchResults({
     );
   }
 
-  if (status === "error") {
+  if (searchStatus === "error") {
     return (
       <div
         role="alert"
@@ -50,9 +50,9 @@ export function SearchResults({
     );
   }
 
-  if (status === "empty" || !result || result.sources.length === 0) {
+  if (searchStatus === "empty" || !searchResult || searchResult.sources.length === 0) {
     return (
-      <EmptyState
+      <EmptySearchState
         title="No matching passages"
         description="Try a more specific question, or upload additional documents."
       />
@@ -65,7 +65,7 @@ export function SearchResults({
         <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
           Answer
         </h2>
-        <p className="mt-3 text-sm leading-6 text-foreground">{result.answer}</p>
+        <p className="mt-3 text-sm leading-6 text-foreground">{searchResult.answer}</p>
       </section>
 
       <section>
@@ -74,35 +74,35 @@ export function SearchResults({
             Sources
           </h2>
           <span className="text-xs text-muted-soft">
-            {result.sources.length}{" "}
-            {result.sources.length === 1 ? "passage" : "passages"}
+            {searchResult.sources.length}{" "}
+            {searchResult.sources.length === 1 ? "passage" : "passages"}
           </span>
         </div>
         <ul className="flex flex-col gap-3">
-          {result.sources.map((source) => (
+          {searchResult.sources.map((sourcePassage) => (
             <li
-              key={source.id}
+              key={sourcePassage.id}
               className="rounded-2xl border border-border/80 bg-surface-muted/90 p-4 ring-1 ring-border/40"
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <p className="text-sm font-medium text-foreground">
-                  {source.filename}
+                  {sourcePassage.filename}
                 </p>
                 <div className="flex flex-wrap gap-2 text-xs text-muted">
-                  {source.pageNumber !== undefined ? (
+                  {sourcePassage.pageNumber !== undefined ? (
                     <span className="rounded-md bg-surface px-1.5 py-0.5">
-                      Page {source.pageNumber}
+                      Page {sourcePassage.pageNumber}
                     </span>
                   ) : null}
-                  {source.relevanceScore !== undefined ? (
+                  {sourcePassage.relevanceScore !== undefined ? (
                     <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-accent">
-                      {formatRelevanceScore(source.relevanceScore)} relevant
+                      {formatRelevanceScore(sourcePassage.relevanceScore)} relevant
                     </span>
                   ) : null}
                 </div>
               </div>
               <p className="mt-2 text-sm leading-6 text-muted">
-                {source.excerpt}
+                {sourcePassage.excerpt}
               </p>
             </li>
           ))}
@@ -112,7 +112,7 @@ export function SearchResults({
   );
 }
 
-function EmptyState({
+function EmptySearchState({
   title,
   description,
 }: {

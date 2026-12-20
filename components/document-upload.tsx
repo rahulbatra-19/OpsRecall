@@ -6,7 +6,7 @@ import {
   formatUploadedAt,
   getDocumentKindLabel,
 } from "@/lib/format";
-import { ACCEPTED_EXTENSIONS } from "@/lib/mock-data";
+import { ACCEPTED_FILE_EXTENSIONS } from "@/lib/mock-data";
 import type { KnowledgeDocument } from "@/lib/types";
 
 interface DocumentUploadProps {
@@ -29,7 +29,9 @@ export function DocumentUpload({
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const readyCount = documents.filter((doc) => doc.status === "ready").length;
+  const readyDocumentCount = documents.filter(
+    (document) => document.status === "ready",
+  ).length;
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
@@ -75,7 +77,7 @@ export function DocumentUpload({
           ref={inputRef}
           id={inputId}
           type="file"
-          accept={ACCEPTED_EXTENSIONS.join(",")}
+          accept={ACCEPTED_FILE_EXTENSIONS.join(",")}
           multiple
           className="sr-only"
           onChange={(event) => {
@@ -121,7 +123,7 @@ export function DocumentUpload({
             Uploaded files
           </h3>
           <span className="text-xs text-muted-soft">
-            {readyCount} {readyCount === 1 ? "file" : "files"}
+            {readyDocumentCount} {readyDocumentCount === 1 ? "file" : "files"}
           </span>
         </div>
 

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { PageBackdrop } from "@/components/page-backdrop";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import {
@@ -14,7 +13,6 @@ import {
 export function LandingPage() {
   return (
     <div className="relative flex min-h-full flex-col">
-      <PageBackdrop />
       <SiteHeader />
 
       <main className="flex-1">
