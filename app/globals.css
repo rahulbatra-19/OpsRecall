@@ -1,26 +1,75 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+:root,
+[data-resolved-theme="light"] {
+  color-scheme: light;
+  --background: #f4faf6;
+  --foreground: #0f1712;
+  --surface: #ffffff;
+  --surface-muted: #f0f7f2;
+  --surface-hover: #e6f1ea;
+  --border: #d7e7dd;
+  --border-strong: #bdd6c7;
+  --muted: #4f6356;
+  --muted-soft: #7a8f83;
+  --accent: #16a34a;
+  --accent-hover: #15803d;
+  --accent-foreground: #ffffff;
+  --accent-soft: #dcfbe6;
+  --glow: #4ade80;
+  --danger-bg: #fff1f2;
+  --danger-border: #fecdd3;
+  --danger-text: #be123c;
+  --shadow: 0 1px 2px rgb(15 23 18 / 0.05), 0 12px 30px rgb(22 163 74 / 0.12);
+}
+
+[data-resolved-theme="dark"] {
+  color-scheme: dark;
+  --background: #0a100d;
+  --foreground: #ecf8f0;
+  --surface: #121a15;
+  --surface-muted: #18241d;
+  --surface-hover: #213027;
+  --border: #2a3b31;
+  --border-strong: #3a5244;
+  --muted: #9eb5a7;
+  --muted-soft: #738a7d;
+  --accent: #4ade80;
+  --accent-hover: #86efac;
+  --accent-foreground: #052e14;
+  --accent-soft: #153322;
+  --glow: #22c55e;
+  --danger-bg: #3a1520;
+  --danger-border: #7f1d3a;
+  --danger-text: #fecdd3;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 14px 36px rgb(34 197 94 / 0.16);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-muted: var(--muted);
+  --color-muted-soft: var(--muted-soft);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-glow: var(--glow);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-border: var(--danger-border);
+  --color-danger-text: var(--danger-text);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --shadow-panel: var(--shadow);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
