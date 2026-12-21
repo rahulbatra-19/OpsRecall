@@ -20,7 +20,7 @@ export function SearchInput({
 
   return (
     <form
-      className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-surface-muted/80 p-2 ring-1 ring-border/50 sm:flex-row sm:items-center"
+      className="flex flex-col gap-3 rounded-2xl border border-border bg-surface-muted p-2 sm:flex-row sm:items-center"
       onSubmit={(event) => {
         event.preventDefault();
         if (canSubmitSearch) {
@@ -37,7 +37,7 @@ export function SearchInput({
         value={searchQuery}
         onChange={(event) => onSearchQueryChange(event.target.value)}
         placeholder="How do we handle HubSpot API rate limits?"
-        disabled={isSearching}
+        disabled={isSearching || disabled}
         className="min-w-0 flex-1 rounded-lg border border-transparent bg-surface px-3 py-2.5 text-sm text-foreground outline-none placeholder:text-muted-soft focus:border-accent"
       />
       <button

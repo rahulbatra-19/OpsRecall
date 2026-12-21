@@ -1,4 +1,9 @@
-import { formatMessageTime, formatRelevanceScore } from "@/lib/format";
+"use client";
+
+import { useState } from "react";
+import { CitationAnswer } from "@/components/citation-answer";
+import { SourceList } from "@/components/source-list";
+import { formatMessageTime } from "@/lib/format";
 import type { ChatMessage } from "@/lib/types";
 
 interface ChatMessageBubbleProps {
@@ -7,6 +12,14 @@ interface ChatMessageBubbleProps {
 
 export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
   const isUser = message.role === "user";
+  const [activeCitationId, setActiveCitationId] = useState<number | null>(null);
+
+  function handleCitationClick(citationId: number) {
+    setActiveCitationId(citationId);
+    document
+      .getElementById(`citation-${message.id}-${citationId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
 
   return (
     <article
@@ -24,44 +37,31 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
               ? "rounded-br-md bg-accent text-accent-foreground"
               : message.status === "error"
                 ? "rounded-bl-md border border-danger-border bg-danger-bg text-danger-text"
-                : "rounded-bl-md border border-border/80 bg-surface-muted text-foreground"
+                : "rounded-bl-md border border-border bg-surface-muted text-foreground"
           }`}
         >
-          <p>{message.content}</p>
+          {isUser || message.status === "error" ? (
+            <p className="whitespace-pre-wrap">{message.content}</p>
+          ) : (
+            <CitationAnswer
+              text={message.content}
+              onCitationClick={handleCitationClick}
+            />
+          )}
         </div>
 
         {!isUser && message.sources && message.sources.length > 0 ? (
-          <div className="w-full rounded-xl border border-border/80 bg-surface/80 p-3">
+          <div className="w-full rounded-xl border border-border bg-surface p-3">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
               Sources
             </p>
-            <ul className="mt-2 space-y-2">
-              {message.sources.map((source) => (
-                <li
-                  key={source.id}
-                  className="rounded-lg border border-border bg-surface-muted px-3 py-2"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-xs font-medium text-foreground">
-                      {source.filename}
-                    </p>
-                    {source.pageNumber !== undefined ? (
-                      <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] text-muted">
-                        Page {source.pageNumber}
-                      </span>
-                    ) : null}
-                    {source.relevanceScore !== undefined ? (
-                      <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[10px] text-accent">
-                        {formatRelevanceScore(source.relevanceScore)}
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-1 text-xs leading-5 text-muted">
-                    {source.excerpt}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-2">
+              <SourceList
+                sources={message.sources}
+                activeCitationId={activeCitationId}
+                idPrefix={message.id}
+              />
+            </div>
           </div>
         ) : null}
 

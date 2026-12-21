@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChatPanel } from "@/components/chat-panel";
+import { ConversationPrintReport } from "@/components/conversation-print-report";
 import { DocumentUpload } from "@/components/document-upload";
 import { MemberCard } from "@/components/member-card";
 import { SearchPanel } from "@/components/search-panel";
@@ -9,54 +10,85 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { WorkspaceModeTabs } from "@/components/workspace-mode-tabs";
 import {
+  askQuestion,
+  deleteDocument,
+  getApiErrorMessage,
+  getDocuments,
+  uploadDocument,
+} from "@/lib/api";
+import {
   buildAssistantChatMessage,
   buildAssistantErrorMessage,
   buildUserChatMessage,
 } from "@/lib/chat-message-builders";
+import { mapChatSources, mapDocumentRecord } from "@/lib/document-mappers";
+import { formatExportDate } from "@/lib/format";
 import {
   buildPendingDocumentFromFile,
   formatUnsupportedFileMessage,
-  markPendingDocumentsAsReady,
   partitionFilesBySupportedType,
 } from "@/lib/document-upload-helpers";
-import {
-  SUGGESTED_MEMBER_QUESTIONS,
-  STARTER_CHAT_MESSAGES,
-} from "@/lib/mock-chat";
-import {
-  canAnswerQuestionFromDocuments,
-  lookupMockAnswerForQuestion,
-  MOCK_DOCUMENTS,
-} from "@/lib/mock-data";
-import { pauseMilliseconds } from "@/lib/pause";
+import { SUGGESTED_MEMBER_QUESTIONS } from "@/lib/suggested-questions";
 import type {
+  ChatHistoryMessage,
   ChatMessage,
+  DocumentsStatus,
   KnowledgeDocument,
   SearchResult,
   SearchStatus,
   WorkspaceMode,
 } from "@/lib/types";
+import { WORKSPACE_MEMBER } from "@/lib/workspace-member";
 
-const MOCK_UPLOAD_DELAY_MS = 500;
-const MOCK_CHAT_RESPONSE_DELAY_MS = 900;
-const MOCK_SEARCH_RESPONSE_DELAY_MS = 700;
+const WELCOME_MESSAGE_ID = "chat-welcome";
 
 const NO_DOCUMENTS_CHAT_REPLY =
   "I do not have any documents yet. Ask your admin to upload company knowledge before we continue.";
 
-const NO_MATCHING_DOCUMENTS_REPLY =
-  "I could not find a strong match in the uploaded documents. Try rephrasing your question or ask your admin to add the relevant policy or guide.";
+function buildWelcomeMessage(): ChatMessage {
+  const memberFirstName = WORKSPACE_MEMBER.name.split(" ")[0];
+
+  return {
+    id: WELCOME_MESSAGE_ID,
+    role: "assistant",
+    createdAt: "2026-12-20T10:05:00.000Z",
+    content: `Hi ${memberFirstName} — I'm your OpsRecall assistant. I answer questions using the documents your team has shared with you. Ask about policies, SOPs, API guides, or anything else in your knowledge library.`,
+    status: "complete",
+  };
+}
+
+function buildChatHistory(messages: ChatMessage[]): ChatHistoryMessage[] {
+  return messages
+    .filter(
+      (message) =>
+        message.id !== WELCOME_MESSAGE_ID && message.status !== "error",
+    )
+    .map((message) => ({
+      role: message.role,
+      content: message.content,
+    }));
+}
 
 export function OpsRecallApp() {
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("chat");
-  const [memberDocuments, setMemberDocuments] =
-    useState<KnowledgeDocument[]>(MOCK_DOCUMENTS);
+  const [memberDocuments, setMemberDocuments] = useState<KnowledgeDocument[]>(
+    [],
+  );
+  const [documentsStatus, setDocumentsStatus] =
+    useState<DocumentsStatus>("loading");
+  const [documentsErrorMessage, setDocumentsErrorMessage] = useState<
+    string | null
+  >(null);
   const [uploadErrorMessage, setUploadErrorMessage] = useState<string | null>(
     null,
   );
   const [isUploadInProgress, setIsUploadInProgress] = useState(false);
-  const [chatMessages, setChatMessages] =
-    useState<ChatMessage[]>(STARTER_CHAT_MESSAGES);
+  const [removingDocumentId, setRemovingDocumentId] = useState<string | null>(
+    null,
+  );
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
+    buildWelcomeMessage(),
+  ]);
   const [composerMessage, setComposerMessage] = useState("");
   const [isChatRequestInFlight, setIsChatRequestInFlight] = useState(false);
   const [isAssistantTyping, setIsAssistantTyping] = useState(false);
@@ -66,11 +98,42 @@ export function OpsRecallApp() {
   const [searchErrorMessage, setSearchErrorMessage] = useState<string | null>(
     null,
   );
+  const [selectedSearchDocumentId, setSelectedSearchDocumentId] = useState("");
+  const [exportedAt, setExportedAt] = useState("2026-12-20T10:05:00.000Z");
 
   const readyMemberDocuments = memberDocuments.filter(
     (document) => document.status === "ready",
   );
   const memberHasReadyDocuments = readyMemberDocuments.length > 0;
+  const conversationIsEmpty = !chatMessages.some(
+    (message) => message.role === "user",
+  );
+
+  async function refreshDocuments(showLoading = true) {
+    if (showLoading) {
+      setDocumentsStatus("loading");
+    }
+    setDocumentsErrorMessage(null);
+
+    try {
+      const records = await getDocuments();
+      const mappedDocuments = records
+        .map(mapDocumentRecord)
+        .filter((document): document is KnowledgeDocument => document !== null);
+
+      setMemberDocuments(mappedDocuments);
+      setDocumentsStatus("ready");
+    } catch (error) {
+      setDocumentsStatus("error");
+      setDocumentsErrorMessage(
+        getApiErrorMessage(error, "Failed to load documents"),
+      );
+    }
+  }
+
+  useEffect(() => {
+    void refreshDocuments();
+  }, []);
 
   async function handleFilesSelected(fileList: FileList | File[]) {
     const selectedFiles = Array.from(fileList);
@@ -95,25 +158,100 @@ export function OpsRecallApp() {
     setIsUploadInProgress(true);
 
     const pendingDocuments = supportedFiles.map(buildPendingDocumentFromFile);
-    const pendingDocumentIds = pendingDocuments.map((document) => document.id);
-
     setMemberDocuments((existingDocuments) => [
       ...pendingDocuments,
       ...existingDocuments,
     ]);
 
-    await pauseMilliseconds(MOCK_UPLOAD_DELAY_MS);
+    const uploadErrors: string[] = [];
 
-    setMemberDocuments((existingDocuments) =>
-      markPendingDocumentsAsReady(existingDocuments, pendingDocumentIds),
-    );
+    for (const [index, file] of supportedFiles.entries()) {
+      const pendingDocument = pendingDocuments[index];
+
+      try {
+        await uploadDocument(file);
+      } catch (error) {
+        const message = getApiErrorMessage(error, `Could not upload ${file.name}`);
+        uploadErrors.push(`${file.name}: ${message}`);
+        setMemberDocuments((existingDocuments) =>
+          existingDocuments.map((document) =>
+            document.id === pendingDocument.id
+              ? { ...document, status: "error", errorMessage: message }
+              : document,
+          ),
+        );
+      }
+    }
+
+    try {
+      const records = await getDocuments();
+      const mappedDocuments = records
+        .map(mapDocumentRecord)
+        .filter((document): document is KnowledgeDocument => document !== null);
+      const failedDocuments: KnowledgeDocument[] = [];
+
+      pendingDocuments.forEach((pendingDocument, index) => {
+        const file = supportedFiles[index];
+        const matchingError = uploadErrors.find((error) =>
+          error.startsWith(`${file.name}:`),
+        );
+
+        if (matchingError) {
+          failedDocuments.push({
+            ...pendingDocument,
+            status: "error",
+            errorMessage: matchingError,
+          });
+        }
+      });
+
+      setMemberDocuments([...failedDocuments, ...mappedDocuments]);
+      setDocumentsStatus("ready");
+    } catch (error) {
+      setUploadErrorMessage(
+        getApiErrorMessage(error, "Uploaded, but the document list could not be refreshed."),
+      );
+    }
+
+    if (uploadErrors.length > 0) {
+      setUploadErrorMessage(uploadErrors.join(" "));
+    }
+
     setIsUploadInProgress(false);
   }
 
-  function handleRemoveDocument(documentId: string) {
-    setMemberDocuments((existingDocuments) =>
-      existingDocuments.filter((document) => document.id !== documentId),
+  async function handleRemoveDocument(documentId: string) {
+    const documentToRemove = memberDocuments.find(
+      (document) => document.id === documentId,
     );
+
+    if (!documentToRemove || removingDocumentId) {
+      return;
+    }
+
+    if (documentToRemove.status !== "ready") {
+      setMemberDocuments((existingDocuments) =>
+        existingDocuments.filter((document) => document.id !== documentId),
+      );
+      return;
+    }
+
+    setRemovingDocumentId(documentId);
+    setUploadErrorMessage(null);
+
+    try {
+      await deleteDocument(documentId);
+      await refreshDocuments(false);
+      if (selectedSearchDocumentId === documentId) {
+        setSelectedSearchDocumentId("");
+      }
+    } catch (error) {
+      setUploadErrorMessage(
+        getApiErrorMessage(error, `Could not remove ${documentToRemove.name}`),
+      );
+    } finally {
+      setRemovingDocumentId(null);
+    }
   }
 
   async function handleSendChatMessage(messageOverride?: string) {
@@ -133,6 +271,8 @@ export function OpsRecallApp() {
       return;
     }
 
+    const history = buildChatHistory(chatMessages);
+
     setChatMessages((existingMessages) => [
       ...existingMessages,
       buildUserChatMessage(question),
@@ -141,35 +281,32 @@ export function OpsRecallApp() {
     setIsChatRequestInFlight(true);
     setIsAssistantTyping(true);
 
-    await pauseMilliseconds(MOCK_CHAT_RESPONSE_DELAY_MS);
-
-    if (!canAnswerQuestionFromDocuments(question)) {
+    try {
+      const response = await askQuestion(question, history);
       setChatMessages((existingMessages) => [
         ...existingMessages,
-        buildAssistantChatMessage(NO_MATCHING_DOCUMENTS_REPLY),
+        buildAssistantChatMessage(
+          response.answer,
+          mapChatSources(response.sources),
+        ),
       ]);
+    } catch (error) {
+      setChatMessages((existingMessages) => [
+        ...existingMessages,
+        buildAssistantErrorMessage(
+          getApiErrorMessage(error, "Failed to generate answer"),
+        ),
+      ]);
+    } finally {
       setIsAssistantTyping(false);
       setIsChatRequestInFlight(false);
-      return;
     }
-
-    const groundedAnswer = lookupMockAnswerForQuestion(question);
-
-    setChatMessages((existingMessages) => [
-      ...existingMessages,
-      buildAssistantChatMessage(
-        groundedAnswer.answer,
-        groundedAnswer.sources,
-      ),
-    ]);
-    setIsAssistantTyping(false);
-    setIsChatRequestInFlight(false);
   }
 
   async function handleDirectSearch() {
     const trimmedSearchQuery = searchQuery.trim();
 
-    if (!trimmedSearchQuery) {
+    if (!trimmedSearchQuery || searchStatus === "loading") {
       return;
     }
 
@@ -184,15 +321,32 @@ export function OpsRecallApp() {
     setSearchResult(null);
     setSearchErrorMessage(null);
 
-    await pauseMilliseconds(MOCK_SEARCH_RESPONSE_DELAY_MS);
+    try {
+      const response = await askQuestion(
+        trimmedSearchQuery,
+        [],
+        selectedSearchDocumentId || undefined,
+      );
+      const sources = mapChatSources(response.sources);
 
-    if (!canAnswerQuestionFromDocuments(trimmedSearchQuery)) {
-      setSearchStatus("empty");
-      return;
+      if (!response.answerFound && sources.length === 0) {
+        setSearchStatus("empty");
+        return;
+      }
+
+      setSearchResult({
+        query: trimmedSearchQuery,
+        answer: response.answer,
+        answerFound: response.answerFound,
+        sources,
+      });
+      setSearchStatus("success");
+    } catch (error) {
+      setSearchStatus("error");
+      setSearchErrorMessage(
+        getApiErrorMessage(error, "Something went wrong while searching. Try again."),
+      );
     }
-
-    setSearchResult(lookupMockAnswerForQuestion(trimmedSearchQuery));
-    setSearchStatus("success");
   }
 
   function handleSuggestedQuestionSelect(suggestedQuestion: string) {
@@ -200,27 +354,59 @@ export function OpsRecallApp() {
     void handleSendChatMessage(suggestedQuestion);
   }
 
+  function handleNewChat() {
+    if (isChatRequestInFlight) {
+      return;
+    }
+
+    setChatMessages([buildWelcomeMessage()]);
+    setComposerMessage("");
+  }
+
+  function handleExportConversation() {
+    if (conversationIsEmpty || isChatRequestInFlight) {
+      return;
+    }
+
+    const now = new Date().toISOString();
+    setExportedAt(now);
+
+    const exportDateNode = document.querySelector(".conversation-print-date");
+    if (exportDateNode) {
+      exportDateNode.textContent = `Exported ${formatExportDate(now)}`;
+    }
+
+    window.print();
+  }
+
   return (
-    <div className="relative flex min-h-full flex-col">
+    <>
+      <div className="workspace-screen relative flex min-h-full flex-col">
       <SiteHeader subtitle="Member workspace" />
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:gap-5 lg:py-5">
         <aside className="flex flex-col gap-4 lg:w-96 lg:shrink-0">
           <MemberCard documentCount={readyMemberDocuments.length} />
-          <div className="rounded-2xl border border-border/80 bg-surface/90 p-4 shadow-panel backdrop-blur lg:p-5">
+          <div className="rounded-2xl border border-border bg-surface p-4 shadow-panel lg:p-5">
             <DocumentUpload
               documents={memberDocuments}
+              documentsStatus={documentsStatus}
+              documentsErrorMessage={documentsErrorMessage}
               isUploading={isUploadInProgress}
               errorMessage={uploadErrorMessage}
+              removingDocumentId={removingDocumentId}
               onFilesSelected={handleFilesSelected}
               onRemoveDocument={handleRemoveDocument}
               onDismissError={() => setUploadErrorMessage(null)}
+              onRetryLoad={() => {
+                void refreshDocuments();
+              }}
             />
           </div>
         </aside>
 
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border/80 bg-surface/90 shadow-panel backdrop-blur">
-          <div className="flex flex-col gap-3 border-b border-border/80 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-panel">
+          <div className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
                 Knowledge workspace
@@ -242,10 +428,14 @@ export function OpsRecallApp() {
               isSendingMessage={isChatRequestInFlight}
               isAssistantTyping={isAssistantTyping}
               memberHasDocuments={memberHasReadyDocuments}
+              documentsAreLoading={documentsStatus === "loading"}
               suggestedQuestions={SUGGESTED_MEMBER_QUESTIONS}
               onComposerMessageChange={setComposerMessage}
               onSendMessage={() => handleSendChatMessage()}
               onSuggestedQuestionSelect={handleSuggestedQuestionSelect}
+              onNewChat={handleNewChat}
+              canExportConversation={!conversationIsEmpty}
+              onExportConversation={handleExportConversation}
             />
           ) : (
             <SearchPanel
@@ -253,7 +443,10 @@ export function OpsRecallApp() {
               searchStatus={searchStatus}
               searchResult={searchResult}
               searchErrorMessage={searchErrorMessage}
+              documents={memberDocuments}
+              selectedDocumentId={selectedSearchDocumentId}
               onSearchQueryChange={setSearchQuery}
+              onSelectedDocumentIdChange={setSelectedSearchDocumentId}
               onSearch={handleDirectSearch}
             />
           )}
@@ -262,5 +455,7 @@ export function OpsRecallApp() {
 
       <SiteFooter tagline="OpsRecall member workspace" />
     </div>
+    <ConversationPrintReport messages={chatMessages} exportedAt={exportedAt} />
+    </>
   );
 }

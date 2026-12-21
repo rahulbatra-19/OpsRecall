@@ -1,6 +1,8 @@
 import { getDocumentKind } from "@/lib/format";
 import type { KnowledgeDocument } from "@/lib/types";
 
+export const ACCEPTED_FILE_EXTENSIONS = [".pdf", ".txt", ".md"] as const;
+
 export function partitionFilesBySupportedType(selectedFiles: File[]) {
   const supportedFiles: File[] = [];
   const unsupportedFiles: File[] = [];

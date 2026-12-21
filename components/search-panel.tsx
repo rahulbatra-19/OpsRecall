@@ -2,14 +2,17 @@
 
 import { SearchInput } from "@/components/search-input";
 import { SearchResults } from "@/components/search-results";
-import type { SearchResult, SearchStatus } from "@/lib/types";
+import type { KnowledgeDocument, SearchResult, SearchStatus } from "@/lib/types";
 
 interface SearchPanelProps {
   searchQuery: string;
   searchStatus: SearchStatus;
   searchResult: SearchResult | null;
   searchErrorMessage: string | null;
+  documents: KnowledgeDocument[];
+  selectedDocumentId: string;
   onSearchQueryChange: (query: string) => void;
+  onSelectedDocumentIdChange: (documentId: string) => void;
   onSearch: () => void;
 }
 
@@ -18,9 +21,14 @@ export function SearchPanel({
   searchStatus,
   searchResult,
   searchErrorMessage,
+  documents,
+  selectedDocumentId,
   onSearchQueryChange,
+  onSelectedDocumentIdChange,
   onSearch,
 }: SearchPanelProps) {
+  const readyDocuments = documents.filter((document) => document.status === "ready");
+
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 sm:p-6">
       <div>
@@ -36,9 +44,30 @@ export function SearchPanel({
         </p>
       </div>
 
+      <div className="flex flex-col gap-3">
+        <label className="text-xs font-medium text-muted" htmlFor="search-document-filter">
+          Limit search to one document
+        </label>
+        <select
+          id="search-document-filter"
+          value={selectedDocumentId}
+          onChange={(event) => onSelectedDocumentIdChange(event.target.value)}
+          disabled={searchStatus === "loading"}
+          className="rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-foreground outline-none focus:border-accent"
+        >
+          <option value="">All documents</option>
+          {readyDocuments.map((document) => (
+            <option key={document.id} value={document.id}>
+              {document.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <SearchInput
         searchQuery={searchQuery}
         isSearching={searchStatus === "loading"}
+        disabled={readyDocuments.length === 0}
         onSearchQueryChange={onSearchQueryChange}
         onSearch={onSearch}
       />

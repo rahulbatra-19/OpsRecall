@@ -1,6 +1,10 @@
 import type { DocumentKind } from "./types";
 
-export function formatFileSize(bytes: number): string {
+export function formatFileSize(bytes?: number): string {
+  if (bytes === undefined) {
+    return "Size unavailable";
+  }
+
   if (bytes < 1024) {
     return `${bytes} B`;
   }
@@ -40,6 +44,16 @@ export function getDocumentKind(filename: string): DocumentKind | null {
   }
 
   return null;
+}
+
+export function formatExportDate(isoDate: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(isoDate));
 }
 
 export function formatMessageTime(isoDate: string): string {

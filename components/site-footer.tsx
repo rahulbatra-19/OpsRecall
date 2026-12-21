@@ -8,7 +8,7 @@ export function SiteFooter({
   tagline = "OpsRecall · Lightweight RAG for business documentation",
 }: SiteFooterProps) {
   return (
-    <footer className="border-t border-border/80 py-6">
+    <footer className="border-t border-border py-6">
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 text-sm text-muted sm:px-6">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p>{tagline}</p>

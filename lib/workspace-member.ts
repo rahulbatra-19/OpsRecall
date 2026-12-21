@@ -1,4 +1,4 @@
-export const MOCK_MEMBER = {
+export const WORKSPACE_MEMBER = {
   id: "member-alex",
   name: "Alex Chen",
   role: "Customer Support Associate",
@@ -7,7 +7,7 @@ export const MOCK_MEMBER = {
   avatarInitials: "AC",
 } as const;
 
-export const MOCK_ADMIN = {
+export const WORKSPACE_ADMIN = {
   name: "Jordan Lee",
   role: "Knowledge Admin",
 } as const;

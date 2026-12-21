@@ -19,7 +19,7 @@ export function LandingPage() {
         <section className="mx-auto max-w-7xl px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:pb-20 lg:pt-20">
           <div className="grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-12">
             <div>
-              <p className="inline-flex rounded-full border border-border bg-surface/80 px-3 py-1 text-xs font-medium text-accent backdrop-blur">
+              <p className="inline-flex rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-accent">
                 RAG chat for onboarded teams
               </p>
               <h1 className="mt-5 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[3.25rem] lg:leading-[1.05]">
@@ -52,7 +52,7 @@ export function LandingPage() {
                 {PRODUCT_CAPABILITIES.map((item) => (
                   <li
                     key={item}
-                    className="rounded-xl border border-border bg-surface/70 px-3 py-3 text-sm leading-6 text-muted backdrop-blur"
+                    className="rounded-xl border border-border bg-surface px-3 py-3 text-sm leading-6 text-muted"
                   >
                     {item}
                   </li>
@@ -60,7 +60,7 @@ export function LandingPage() {
               </ul>
             </div>
 
-            <div className="rounded-2xl border border-border bg-surface/90 p-5 shadow-panel backdrop-blur sm:p-6">
+            <div className="rounded-2xl border border-border bg-surface p-5 shadow-panel sm:p-6">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
                 How it works
               </p>
@@ -109,7 +109,7 @@ export function LandingPage() {
 
         <section
           id="examples"
-          className="border-y border-border/80 bg-surface/50 py-14 sm:py-16"
+          className="border-y border-border bg-surface py-14 sm:py-16"
         >
           <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-2">
             <div className="rounded-2xl border border-border bg-surface p-6 shadow-panel">

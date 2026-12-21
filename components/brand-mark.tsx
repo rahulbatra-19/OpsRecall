@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 interface BrandMarkProps {
@@ -13,9 +14,14 @@ export function BrandMark({
 }: BrandMarkProps) {
   const content = (
     <div className="flex items-center gap-3">
-      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-sm font-semibold text-accent-foreground shadow-panel ring-1 ring-accent/20">
-        OR
-      </div>
+      <Image
+        src="/opsrecall-icon.png"
+        alt=""
+        width={36}
+        height={36}
+        className="h-9 w-9"
+        priority
+      />
       <div>
         <p className="text-sm font-semibold tracking-tight text-foreground">
           OpsRecall

@@ -1,4 +1,8 @@
-import { formatRelevanceScore } from "@/lib/format";
+"use client";
+
+import { useState } from "react";
+import { CitationAnswer } from "@/components/citation-answer";
+import { SourceList } from "@/components/source-list";
 import type { SearchResult, SearchStatus } from "@/lib/types";
 
 interface SearchResultsProps {
@@ -12,6 +16,8 @@ export function SearchResults({
   searchResult,
   errorMessage,
 }: SearchResultsProps) {
+  const [activeCitationId, setActiveCitationId] = useState<number | null>(null);
+
   if (searchStatus === "idle") {
     return (
       <EmptySearchState
@@ -50,7 +56,7 @@ export function SearchResults({
     );
   }
 
-  if (searchStatus === "empty" || !searchResult || searchResult.sources.length === 0) {
+  if (searchStatus === "empty" || !searchResult) {
     return (
       <EmptySearchState
         title="No matching passages"
@@ -59,55 +65,45 @@ export function SearchResults({
     );
   }
 
+  function handleCitationClick(citationId: number) {
+    setActiveCitationId(citationId);
+    document
+      .getElementById(`citation-search-${citationId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
   return (
     <div className="flex flex-col gap-6">
-      <section className="rounded-2xl border border-border/80 bg-surface-muted/90 p-4 ring-1 ring-border/40 sm:p-5">
+      <section className="rounded-2xl border border-border bg-surface-muted p-4 sm:p-5">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
           Answer
         </h2>
-        <p className="mt-3 text-sm leading-6 text-foreground">{searchResult.answer}</p>
+        <div className="mt-3 text-sm leading-6 text-foreground">
+          <CitationAnswer
+            text={searchResult.answer}
+            onCitationClick={handleCitationClick}
+          />
+        </div>
       </section>
 
-      <section>
-        <div className="mb-3 flex items-baseline justify-between gap-3">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
-            Sources
-          </h2>
-          <span className="text-xs text-muted-soft">
-            {searchResult.sources.length}{" "}
-            {searchResult.sources.length === 1 ? "passage" : "passages"}
-          </span>
-        </div>
-        <ul className="flex flex-col gap-3">
-          {searchResult.sources.map((sourcePassage) => (
-            <li
-              key={sourcePassage.id}
-              className="rounded-2xl border border-border/80 bg-surface-muted/90 p-4 ring-1 ring-border/40"
-            >
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <p className="text-sm font-medium text-foreground">
-                  {sourcePassage.filename}
-                </p>
-                <div className="flex flex-wrap gap-2 text-xs text-muted">
-                  {sourcePassage.pageNumber !== undefined ? (
-                    <span className="rounded-md bg-surface px-1.5 py-0.5">
-                      Page {sourcePassage.pageNumber}
-                    </span>
-                  ) : null}
-                  {sourcePassage.relevanceScore !== undefined ? (
-                    <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-accent">
-                      {formatRelevanceScore(sourcePassage.relevanceScore)} relevant
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                {sourcePassage.excerpt}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {searchResult.sources.length > 0 ? (
+        <section>
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
+              Sources
+            </h2>
+            <span className="text-xs text-muted-soft">
+              {searchResult.sources.length}{" "}
+              {searchResult.sources.length === 1 ? "passage" : "passages"}
+            </span>
+          </div>
+          <SourceList
+            sources={searchResult.sources}
+            activeCitationId={activeCitationId}
+            idPrefix="search"
+          />
+        </section>
+      ) : null}
     </div>
   );
 }

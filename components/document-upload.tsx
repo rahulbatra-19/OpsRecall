@@ -6,25 +6,33 @@ import {
   formatUploadedAt,
   getDocumentKindLabel,
 } from "@/lib/format";
-import { ACCEPTED_FILE_EXTENSIONS } from "@/lib/mock-data";
-import type { KnowledgeDocument } from "@/lib/types";
+import { ACCEPTED_FILE_EXTENSIONS } from "@/lib/document-upload-helpers";
+import type { DocumentsStatus, KnowledgeDocument } from "@/lib/types";
 
 interface DocumentUploadProps {
   documents: KnowledgeDocument[];
+  documentsStatus: DocumentsStatus;
+  documentsErrorMessage: string | null;
   isUploading: boolean;
   errorMessage: string | null;
+  removingDocumentId: string | null;
   onFilesSelected: (files: FileList | File[]) => void;
   onRemoveDocument: (id: string) => void;
   onDismissError: () => void;
+  onRetryLoad: () => void;
 }
 
 export function DocumentUpload({
   documents,
+  documentsStatus,
+  documentsErrorMessage,
   isUploading,
   errorMessage,
+  removingDocumentId,
   onFilesSelected,
   onRemoveDocument,
   onDismissError,
+  onRetryLoad,
 }: DocumentUploadProps) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -104,9 +112,9 @@ export function DocumentUpload({
       {errorMessage ? (
         <div
           role="alert"
-          className="flex items-start justify-between gap-3 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger-text"
+          className="flex items-start justify-between gap-3 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger-text "
         >
-          <p>{errorMessage}</p>
+          <p className="min-w-0  flex-1  wrap-break-word">{errorMessage}</p>
           <button
             type="button"
             onClick={onDismissError}
@@ -127,9 +135,39 @@ export function DocumentUpload({
           </span>
         </div>
 
-        {documents.length === 0 ? (
+        {documentsStatus === "loading" ? (
           <div className="rounded-xl border border-border bg-surface-muted px-3 py-6 text-center">
-            <p className="text-sm font-medium text-foreground">No documents yet</p>
+            <p className="text-sm font-medium text-foreground">
+              Loading documents…
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              Fetching the current knowledge library.
+            </p>
+          </div>
+        ) : documentsStatus === "error" ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-danger-border bg-danger-bg px-3 py-6 text-center"
+          >
+            <p className="text-sm font-medium text-danger-text">
+              Could not load documents
+            </p>
+            <p className="mt-1 text-xs text-danger-text">
+              {documentsErrorMessage ?? "Try again in a moment."}
+            </p>
+            <button
+              type="button"
+              onClick={onRetryLoad}
+              className="mt-3 rounded-lg border border-danger-border bg-surface px-3 py-1.5 text-xs font-medium text-danger-text hover:opacity-80"
+            >
+              Retry
+            </button>
+          </div>
+        ) : documents.length === 0 ? (
+          <div className="rounded-xl border border-border bg-surface-muted px-3 py-6 text-center">
+            <p className="text-sm font-medium text-foreground">
+              No documents yet
+            </p>
             <p className="mt-1 text-xs text-muted">
               Uploaded files will appear here.
             </p>
@@ -149,7 +187,9 @@ export function DocumentUpload({
                       </p>
                     </div>
                     <p className="mt-1 text-xs text-muted">
-                      {formatFileSize(document.sizeBytes)} ·{" "}
+                      {document.sizeBytes !== undefined
+                        ? `${formatFileSize(document.sizeBytes)} · `
+                        : null}
                       <span className="whitespace-nowrap">
                         {formatUploadedAt(document.uploadedAt)}
                       </span>
@@ -180,10 +220,13 @@ export function DocumentUpload({
                       <button
                         type="button"
                         onClick={() => onRemoveDocument(document.id)}
-                        className="text-xs font-medium text-muted-soft hover:text-foreground"
+                        disabled={removingDocumentId === document.id}
+                        className="text-xs font-medium text-muted-soft hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
                         aria-label={`Remove ${document.name}`}
                       >
-                        Remove
+                        {removingDocumentId === document.id
+                          ? "Removing…"
+                          : "Remove"}
                       </button>
                     ) : null}
                   </div>

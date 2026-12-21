@@ -23,7 +23,7 @@ export function ChatComposer({
     composerMessage.trim().length > 0 && !isSendingMessage && !disabled;
 
   return (
-    <div className="border-t border-border/80 bg-surface/90 p-3 sm:p-4">
+    <div className="border-t border-border bg-surface p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap gap-2">
         {suggestedQuestions.map((suggestedQuestion) => (
           <button
@@ -39,7 +39,7 @@ export function ChatComposer({
       </div>
 
       <form
-        className="flex flex-col gap-2 rounded-2xl border border-border/80 bg-surface-muted/90 p-2 ring-1 ring-border/40 sm:flex-row sm:items-end"
+        className="flex flex-col gap-2 rounded-2xl border border-border bg-surface-muted p-2 sm:flex-row sm:items-end"
         onSubmit={(event) => {
           event.preventDefault();
           if (hasMessageToSend) {
