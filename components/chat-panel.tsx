@@ -37,38 +37,44 @@ export function ChatPanel({
   canExportConversation,
   onExportConversation,
 }: ChatPanelProps) {
-  const conversationEndRef = useRef<HTMLDivElement>(null);
+  const conversationListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    conversationEndRef.current?.scrollIntoView({
+    const conversationList = conversationListRef.current;
+
+    if (!conversationList) {
+      return;
+    }
+
+    conversationList.scrollTo({
+      top: conversationList.scrollHeight,
       behavior: "smooth",
-      block: "end",
     });
   }, [chatMessages, isAssistantTyping]);
 
   return (
-    <div className="flex min-h-[32rem] flex-1 flex-col overflow-hidden md:min-h-[calc(100vh-13rem)]">
-      <div className="border-b border-border px-4 py-3 sm:px-5">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="shrink-0 border-b border-border px-4 py-2.5 sm:px-5 sm:py-3">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent sm:h-9 sm:w-9">
               AI
             </div>
-            <div>
-              <p className="text-sm font-semibold text-foreground">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-foreground">
                 Company knowledge assistant
               </p>
-              <p className="text-xs text-muted">
+              <p className="truncate text-xs text-muted">
                 Chatting with {WORKSPACE_MEMBER.name} · grounded in uploaded docs
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={onExportConversation}
               disabled={!canExportConversation || isSendingMessage}
-              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60 sm:px-3"
             >
               Export PDF
             </button>
@@ -76,7 +82,7 @@ export function ChatPanel({
               type="button"
               onClick={onNewChat}
               disabled={isSendingMessage}
-              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60 sm:px-3"
             >
               New Chat
             </button>
@@ -85,7 +91,8 @@ export function ChatPanel({
       </div>
 
       <div
-        className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5"
+        ref={conversationListRef}
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"
         role="log"
         aria-live="polite"
         aria-relevant="additions"
@@ -124,18 +131,23 @@ export function ChatPanel({
             </div>
           </div>
         ) : null}
-        <div ref={conversationEndRef} />
       </div>
 
-      <ChatComposer
-        composerMessage={composerMessage}
-        isSendingMessage={isSendingMessage}
-        disabled={!memberHasDocuments || documentsAreLoading}
-        suggestedQuestions={suggestedQuestions}
-        onComposerMessageChange={onComposerMessageChange}
-        onSendMessage={onSendMessage}
-        onSuggestedQuestionSelect={onSuggestedQuestionSelect}
-      />
+      <div className="shrink-0">
+        <ChatComposer
+          composerMessage={composerMessage}
+          isSendingMessage={isSendingMessage}
+          disabled={!memberHasDocuments || documentsAreLoading}
+          suggestedQuestions={
+            chatMessages.some((message) => message.role === "user")
+              ? []
+              : suggestedQuestions
+          }
+          onComposerMessageChange={onComposerMessageChange}
+          onSendMessage={onSendMessage}
+          onSuggestedQuestionSelect={onSuggestedQuestionSelect}
+        />
+      </div>
     </div>
   );
 }

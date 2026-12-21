@@ -30,7 +30,7 @@ export function SearchPanel({
   const readyDocuments = documents.filter((document) => document.status === "ready");
 
   return (
-    <div className="flex flex-1 flex-col gap-5 p-4 sm:p-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-4 sm:p-6">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
           Direct search

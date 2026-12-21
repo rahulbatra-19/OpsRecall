@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CitationAnswer } from "@/components/citation-answer";
-import { SourceList } from "@/components/source-list";
+import { CollapsibleSources } from "@/components/collapsible-sources";
 import { formatMessageTime } from "@/lib/format";
 import type { ChatMessage } from "@/lib/types";
 
@@ -13,12 +13,11 @@ interface ChatMessageBubbleProps {
 export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
   const isUser = message.role === "user";
   const [activeCitationId, setActiveCitationId] = useState<number | null>(null);
+  const [sourcesAreOpen, setSourcesAreOpen] = useState(false);
 
   function handleCitationClick(citationId: number) {
     setActiveCitationId(citationId);
-    document
-      .getElementById(`citation-${message.id}-${citationId}`)
-      ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    setSourcesAreOpen(true);
   }
 
   return (
@@ -52,16 +51,13 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
 
         {!isUser && message.sources && message.sources.length > 0 ? (
           <div className="w-full rounded-xl border border-border bg-surface p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-              Sources
-            </p>
-            <div className="mt-2">
-              <SourceList
-                sources={message.sources}
-                activeCitationId={activeCitationId}
-                idPrefix={message.id}
-              />
-            </div>
+            <CollapsibleSources
+              sources={message.sources}
+              activeCitationId={activeCitationId}
+              idPrefix={message.id}
+              isOpen={sourcesAreOpen}
+              onOpenChange={setSourcesAreOpen}
+            />
           </div>
         ) : null}
 

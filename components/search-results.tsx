@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CitationAnswer } from "@/components/citation-answer";
-import { SourceList } from "@/components/source-list";
+import { CollapsibleSources } from "@/components/collapsible-sources";
 import type { SearchResult, SearchStatus } from "@/lib/types";
 
 interface SearchResultsProps {
@@ -16,7 +16,19 @@ export function SearchResults({
   searchResult,
   errorMessage,
 }: SearchResultsProps) {
-  const [activeCitationId, setActiveCitationId] = useState<number | null>(null);
+  const resultKey = searchResult
+    ? `${searchResult.query}:${searchResult.answer}`
+    : "";
+  const [openResultKey, setOpenResultKey] = useState<string | null>(null);
+  const [citationSelection, setCitationSelection] = useState<{
+    resultKey: string;
+    citationId: number;
+  } | null>(null);
+  const sourcesAreOpen = openResultKey === resultKey && resultKey.length > 0;
+  const activeCitationId =
+    citationSelection?.resultKey === resultKey
+      ? citationSelection.citationId
+      : null;
 
   if (searchStatus === "idle") {
     return (
@@ -66,10 +78,8 @@ export function SearchResults({
   }
 
   function handleCitationClick(citationId: number) {
-    setActiveCitationId(citationId);
-    document
-      .getElementById(`citation-search-${citationId}`)
-      ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    setCitationSelection({ resultKey, citationId });
+    setOpenResultKey(resultKey);
   }
 
   return (
@@ -87,20 +97,13 @@ export function SearchResults({
       </section>
 
       {searchResult.sources.length > 0 ? (
-        <section>
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
-              Sources
-            </h2>
-            <span className="text-xs text-muted-soft">
-              {searchResult.sources.length}{" "}
-              {searchResult.sources.length === 1 ? "passage" : "passages"}
-            </span>
-          </div>
-          <SourceList
+        <section className="rounded-xl border border-border bg-surface p-3">
+          <CollapsibleSources
             sources={searchResult.sources}
             activeCitationId={activeCitationId}
             idPrefix="search"
+            isOpen={sourcesAreOpen}
+            onOpenChange={(isOpen) => setOpenResultKey(isOpen ? resultKey : null)}
           />
         </section>
       ) : null}

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { ChatPanel } from "@/components/chat-panel";
 import { ConversationPrintReport } from "@/components/conversation-print-report";
 import { DocumentUpload } from "@/components/document-upload";
-import { MemberCard } from "@/components/member-card";
 import { SearchPanel } from "@/components/search-panel";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -381,81 +380,84 @@ export function OpsRecallApp() {
 
   return (
     <>
-      <div className="workspace-screen relative flex min-h-full flex-col">
-      <SiteHeader subtitle="Member workspace" />
+      <div className="workspace-screen relative flex h-dvh flex-col overflow-hidden">
+        <SiteHeader subtitle="Member workspace" />
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:gap-5 lg:py-5">
-        <aside className="flex flex-col gap-4 lg:w-96 lg:shrink-0">
-          <MemberCard documentCount={readyMemberDocuments.length} />
-          <div className="rounded-2xl border border-border bg-surface p-4 shadow-panel lg:p-5">
-            <DocumentUpload
-              documents={memberDocuments}
-              documentsStatus={documentsStatus}
-              documentsErrorMessage={documentsErrorMessage}
-              isUploading={isUploadInProgress}
-              errorMessage={uploadErrorMessage}
-              removingDocumentId={removingDocumentId}
-              onFilesSelected={handleFilesSelected}
-              onRemoveDocument={handleRemoveDocument}
-              onDismissError={() => setUploadErrorMessage(null)}
-              onRetryLoad={() => {
-                void refreshDocuments();
-              }}
-            />
-          </div>
-        </aside>
-
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-panel">
-          <div className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
-                Knowledge workspace
-              </p>
-              <h1 className="mt-1 text-xl font-semibold tracking-tight text-foreground">
-                Chat and search your company docs
-              </h1>
+        <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-4 overflow-hidden px-4 py-4 sm:px-6 lg:flex-row lg:gap-5 lg:py-5">
+          <aside className="flex max-h-[32%] shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain lg:max-h-none lg:h-full lg:w-96 lg:overflow-y-auto">
+            {/* <MemberCard documentCount={readyMemberDocuments.length} /> */}
+            <div className="rounded-2xl border border-border bg-surface p-4 shadow-panel lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:p-5">
+              <DocumentUpload
+                documents={memberDocuments}
+                documentsStatus={documentsStatus}
+                documentsErrorMessage={documentsErrorMessage}
+                isUploading={isUploadInProgress}
+                errorMessage={uploadErrorMessage}
+                removingDocumentId={removingDocumentId}
+                onFilesSelected={handleFilesSelected}
+                onRemoveDocument={handleRemoveDocument}
+                onDismissError={() => setUploadErrorMessage(null)}
+                onRetryLoad={() => {
+                  void refreshDocuments();
+                }}
+              />
             </div>
-            <WorkspaceModeTabs
-              workspaceMode={workspaceMode}
-              onWorkspaceModeChange={setWorkspaceMode}
-            />
-          </div>
+          </aside>
 
-          {workspaceMode === "chat" ? (
-            <ChatPanel
-              chatMessages={chatMessages}
-              composerMessage={composerMessage}
-              isSendingMessage={isChatRequestInFlight}
-              isAssistantTyping={isAssistantTyping}
-              memberHasDocuments={memberHasReadyDocuments}
-              documentsAreLoading={documentsStatus === "loading"}
-              suggestedQuestions={SUGGESTED_MEMBER_QUESTIONS}
-              onComposerMessageChange={setComposerMessage}
-              onSendMessage={() => handleSendChatMessage()}
-              onSuggestedQuestionSelect={handleSuggestedQuestionSelect}
-              onNewChat={handleNewChat}
-              canExportConversation={!conversationIsEmpty}
-              onExportConversation={handleExportConversation}
-            />
-          ) : (
-            <SearchPanel
-              searchQuery={searchQuery}
-              searchStatus={searchStatus}
-              searchResult={searchResult}
-              searchErrorMessage={searchErrorMessage}
-              documents={memberDocuments}
-              selectedDocumentId={selectedSearchDocumentId}
-              onSearchQueryChange={setSearchQuery}
-              onSelectedDocumentIdChange={setSelectedSearchDocumentId}
-              onSearch={handleDirectSearch}
-            />
-          )}
-        </main>
+          <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-panel">
+            <div className="flex shrink-0 flex-col gap-2 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-4">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent sm:text-xs">
+                  Knowledge workspace
+                </p>
+                <h1 className="mt-0.5 truncate text-lg font-semibold tracking-tight text-foreground sm:mt-1 sm:text-xl">
+                  Chat and search your company docs
+                </h1>
+              </div>
+              <WorkspaceModeTabs
+                workspaceMode={workspaceMode}
+                onWorkspaceModeChange={setWorkspaceMode}
+              />
+            </div>
+
+            {workspaceMode === "chat" ? (
+              <ChatPanel
+                chatMessages={chatMessages}
+                composerMessage={composerMessage}
+                isSendingMessage={isChatRequestInFlight}
+                isAssistantTyping={isAssistantTyping}
+                memberHasDocuments={memberHasReadyDocuments}
+                documentsAreLoading={documentsStatus === "loading"}
+                suggestedQuestions={SUGGESTED_MEMBER_QUESTIONS}
+                onComposerMessageChange={setComposerMessage}
+                onSendMessage={() => handleSendChatMessage()}
+                onSuggestedQuestionSelect={handleSuggestedQuestionSelect}
+                onNewChat={handleNewChat}
+                canExportConversation={!conversationIsEmpty}
+                onExportConversation={handleExportConversation}
+              />
+            ) : (
+              <SearchPanel
+                searchQuery={searchQuery}
+                searchStatus={searchStatus}
+                searchResult={searchResult}
+                searchErrorMessage={searchErrorMessage}
+                documents={memberDocuments}
+                selectedDocumentId={selectedSearchDocumentId}
+                onSearchQueryChange={setSearchQuery}
+                onSelectedDocumentIdChange={setSelectedSearchDocumentId}
+                onSearch={handleDirectSearch}
+              />
+            )}
+          </main>
+        </div>
+
+        <SiteFooter compact tagline="OpsRecall member workspace" />
       </div>
-
-      <SiteFooter tagline="OpsRecall member workspace" />
-    </div>
-    <ConversationPrintReport messages={chatMessages} exportedAt={exportedAt} />
+      <ConversationPrintReport
+        messages={chatMessages}
+        exportedAt={exportedAt}
+      />
     </>
   );
 }

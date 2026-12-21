@@ -15,7 +15,7 @@ export function SiteHeader({ subtitle }: SiteHeaderProps) {
   const onWorkspace = pathname.startsWith("/workspace");
 
   return (
-    <header className="sticky top-0 z-20 border-b border-border bg-surface">
+    <header className="sticky top-0 z-20 shrink-0 border-b border-border bg-surface">
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         <BrandMark
           href="/"
