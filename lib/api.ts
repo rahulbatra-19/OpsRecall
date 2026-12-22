@@ -1,5 +1,12 @@
 import type { ChatHistoryMessage, ChatResponse, DocumentRecord } from "@/lib/types";
 
+// One random ID per page: a refresh or another tab gets a new workspace.
+let workspaceId: string | undefined;
+
+function getWorkspaceId(): string {
+  return workspaceId ??= crypto.randomUUID();
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -43,10 +50,12 @@ async function requestJson(
   init: RequestInit,
   fallbackError: string,
 ): Promise<unknown> {
+  const headers = new Headers(init.headers);
+  headers.set("x-opsrecall-workspace", getWorkspaceId());
   let response: Response;
 
   try {
-    response = await fetch(input, init);
+    response = await fetch(input, { ...init, headers, cache: "no-store" });
   } catch {
     throw new ApiError("Could not reach the server. Check your connection and try again.", 0);
   }

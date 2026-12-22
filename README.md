@@ -19,7 +19,7 @@ I built OpsRecall as a practical learning project to explore retrieval-augmented
 - Use a separate search mode with optional document filtering.
 - Export the current conversation using the browser's print / Save as PDF dialog.
 
-The UI exposes a chat and a search workspace at `/workspace`. Conversations are session-local React state; the uploaded document library persists in Supabase. There is no authentication, multi-tenancy or billing in this MVP.
+The UI exposes a chat and a search workspace at `/workspace`. Conversations are tab-local React state. Each page generates a private random workspace ID in memory. The Next.js server scopes document access to its hash, and Supabase deletes managed documents two hours after upload. There are no user accounts or billing.
 
 ## Architecture
 
@@ -112,6 +112,7 @@ opsrecall/
 │   └── conversation-print-report.tsx
 ├── lib/
 │   ├── api.ts                       # Centralized client API calls
+│   ├── workspace.ts                 # Validate and hash the browser workspace ID
 │   ├── supabase.ts                   # Server-only database client
 │   ├── gemini.ts                     # Server-only Gemini client
 │   ├── extractions.ts
@@ -136,7 +137,8 @@ erDiagram
         uuid id PK
         text filename
         text file_type
-        text content_hash UK
+        text content_hash
+        text workspace_id
         timestamptz created_at
     }
     DOCUMENT_CHUNKS {
@@ -149,7 +151,7 @@ erDiagram
     }
 ```
 
-The intended schema uses a foreign key with cascading deletion, a unique content hash on documents, a unique document/chunk-index pair, and a 768-dimensional vector column. The optional hybrid migration adds a generated `content_tsv` column plus a GIN index.
+The baseline schema uses cascading foreign keys, a unique content hash, a unique document/chunk-index pair, and 768-dimensional vectors. The workspace migration adds a single ownership column, `documents.workspace_id` (the SHA-256 hash of the browser ID), per-workspace content hash uniqueness, and full-text search prerequisites. Legacy rows with a NULL workspace remain unassigned and are excluded from every new workspace.
 
 ## Getting started
 
@@ -158,8 +160,8 @@ The intended schema uses a foreign key with cascading deletion, a unique content
 Use Node.js 22 LTS (recommended for local development), a Supabase project and a Gemini API key.
 
 ```bash
-git clone https://github.com/rahulbatra-19/OpsRecall-.git
-cd OpsRecall-
+git clone https://github.com/rahulbatra-19/OpsRecall.git
+cd OpsRecall
 npm install
 ```
 
@@ -250,7 +252,23 @@ notify pgrst, 'reload schema';
 
 </details>
 
-The standalone database schema and hybrid migration are not yet present on the reviewed default branch. The [draft hybrid migration PR](https://github.com/rahulbatra-19/OpsRecall-/pull/1) contains an additive SQL reference. Vector-only retrieval remains functional when the hybrid RPC is unavailable. Verify the migration against your actual schema before applying it.
+**Required for this version:** After the baseline schema (or on an existing database), execute these files in order in the Supabase SQL Editor:
+
+1. [Workspace isolation migration](supabase/migrations/20261222100100_workspace_isolation.sql). Adds the ownership column, per-workspace duplicate detection, scoped retrieval RPCs and server-only permissions.
+2. [Workspace cleanup job](supabase/migrations/20261222100200_workspace_cleanup.sql). Runs every minute and deletes managed documents uploaded at least two hours ago. Enable Supabase Cron through Integrations if required.
+3. Optionally run [the rollback-only SQL check](supabase/tests/workspace_isolation.sql) to verify isolation, duplicate detection and cascade cleanup.
+
+Restrict the old public deployment before migrating; it does not isolate document access. Deploy the new application after the migration, using the server-only Supabase secret key. Verify isolation before allowing public access again. Do not run the superseded session migrations or older unscoped retrieval functions.
+
+### Temporary workspace behavior
+
+- The frontend's centralized API client generates a private UUID using `crypto.randomUUID()` and holds it in JavaScript memory. Every API request includes it in the `x-opsrecall-workspace` header.
+- All Next.js document and chat endpoints validate and hash this ID. They use the hash as the ownership filter. No workspace/session creation API, session table, cookies, browser storage, heartbeat or user accounts.
+- New tabs, duplicated tabs and full refreshes start with a new ID and cannot retrieve the previous workspace's documents. The old records remain in the database until scheduled cleanup.
+- Each managed document is deleted two hours after upload (usually within the next minute, assuming Cron is running). The existing cascading foreign key deletes all its chunks and embeddings. Active tabs also lose expired documents; normal manual deletion works immediately. Legacy unowned rows are hidden and preserved.
+- This is anonymous bearer-token isolation: someone who obtains the private ID can use that workspace. Use HTTPS, keep the ID private, and do not log it. This is not account-level authentication, protection from XSS, or API quota protection.
+
+Verify with two browser tabs: upload the same fictional file, list/search in each, try deleting the other's document ID, then refresh to see an empty workspace. Verify the rollback-only SQL test and scheduled cleanup before opening the new deployment publicly.
 
 ### 3. Configure environment variables
 
@@ -272,6 +290,12 @@ npm run dev
 
 Open http://localhost:3000/workspace.
 
+Run the dependency-mocked isolation checks (Node.js 22.13+ or 24):
+
+```bash
+node --test tests/workspace-isolation.test.mjs
+```
+
 To verify the production build:
 
 ```bash
@@ -283,18 +307,20 @@ npm run start
 
 Import the repository, select the Next.js framework preset, and configure the same environment variables in the Vercel project settings. Vercel hosts the frontend and Next.js route handlers together; Supabase remains the separate database.
 
-The current ingestion handler allows files up to 5 MiB and 100 chunks. Vercel's standard request-size limit is smaller (4.5 MB including multipart overhead), so use a conservative 4 MB upload cap for a hosted demo. Keep the PDF parser in the Node.js runtime. Deploy only sample data or protect all deployment URLs; public unauthenticated routes can expose documents and consume API quota.
+The ingestion handler retains its existing 5 MB file limit and 100-chunk limit; the Vercel request body limit may be lower. The PDF parser uses Node.js. Use sample data and protect the deployment until workspace isolation is verified; anonymous workspaces do not prevent API quota abuse.
 
 ## HTTP API
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| GET | `/api/documents` | List uploaded document metadata |
+| GET | `/api/documents` | List the current workspace's uploaded document metadata |
 | POST | `/api/ingest` | Multipart upload with a `file` field |
 | DELETE | `/api/documents/:id` | Delete document and chunks |
 | POST | `/api/chat` | Ask a question, optionally scoped to a document |
 
-Example chat request:
+These routes require an `x-opsrecall-workspace` header with the private browser-generated UUID. The client sets it automatically.
+
+Example chat request body:
 
 ```json
 {
@@ -347,13 +373,13 @@ For a small retrieval evaluation, record whether any of the first three retrieve
 - **Hybrid search:** retrieval client and fallback are implemented; actual hybrid execution requires the corresponding SQL migration in the database. Verify it using live queries.
 - **Conversation context:** query rewriting keeps follow-ups understandable; chat is not persisted, and the request schema caps history at 40 messages.
 - **Summaries:** the generation prompt supports summaries from retrieved passages; full-document retrieval and long-document summarization are not yet implemented.
-- **Security:** single-user demonstration, no in-app authentication, per-user isolation or robust abuse controls. Avoid confidential documents in an unprotected deployment. API key secrecy alone is not authorization.
+- **Security:** temporary workspaces use private workspace IDs and server-side ownership checks, not user accounts. No robust abuse controls, rate limits or production-grade access management. Avoid confidential documents in an unprotected deployment; verify isolation first.
 - **Reliability:** ingestion cleanup and deletion use multiple database operations, not one atomic transaction. Production use would benefit from transactional ingestion, retries, monitoring and access control.
 
 ### Next steps
 
 - [ ] Run and record retrieval evaluation (Hit@3, supported/unsupported answers and citation correctness).
-- [ ] Verify the hybrid SQL migration and commit the actual schema.
+- [ ] Verify the workspace/hybrid migrations, cron cleanup and cross-workspace isolation in the live project.
 - [ ] Add document-aware summary retrieval and context-budget handling.
 - [ ] Add streaming responses and improve error handling and citation verification.
 - [ ] Add authentication / authorization before handling private business data.

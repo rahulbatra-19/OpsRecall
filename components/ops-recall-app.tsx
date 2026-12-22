@@ -387,6 +387,7 @@ export function OpsRecallApp() {
           <aside className="flex max-h-[32%] shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain lg:max-h-none lg:h-full lg:w-96 lg:overflow-y-auto">
             {/* <MemberCard documentCount={readyMemberDocuments.length} /> */}
             <div className="rounded-2xl border border-border bg-surface p-4 shadow-panel lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:p-5">
+              <p className="mb-3 text-xs text-muted">Temporary workspace. Refreshing starts a new one; documents are deleted after two hours.</p>
               <DocumentUpload
                 documents={memberDocuments}
                 documentsStatus={documentsStatus}

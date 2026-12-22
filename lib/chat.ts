@@ -12,12 +12,12 @@ export async function askQuestion({
   question,
   history,
   documentId,
-}: ChatRequest): Promise<ChatResponse> {
+}: ChatRequest, workspaceId: string): Promise<ChatResponse> {
   // 1. Resolve conversational references.
   const standaloneQuestion = await rewriteQuery(question, history);
 
   // 2. Retrieve relevant documents.
-  const chunks = await retrieveChunks(standaloneQuestion, 5, documentId);
+  const chunks = await retrieveChunks(standaloneQuestion, workspaceId, 5, documentId);
 
   const sources = chunks.map((chunk, index) => ({
     ...chunk,
