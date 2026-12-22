@@ -1,3 +1,4 @@
+import { getWorkspaceToken, handleExpiredWorkspace, SESSION_HEADER } from "@/lib/session-client";
 import type { ChatHistoryMessage, ChatResponse, DocumentRecord } from "@/lib/types";
 
 export class ApiError extends Error {
@@ -43,12 +44,20 @@ async function requestJson(
   init: RequestInit,
   fallbackError: string,
 ): Promise<unknown> {
+  const token = await getWorkspaceToken();
+  const headers = new Headers(init.headers);
+  headers.set(SESSION_HEADER, token);
   let response: Response;
 
   try {
-    response = await fetch(input, init);
+    response = await fetch(input, { ...init, headers, cache: "no-store" });
   } catch {
     throw new ApiError("Could not reach the server. Check your connection and try again.", 0);
+  }
+
+  if (response.status === 401) {
+    handleExpiredWorkspace(token);
+    throw new ApiError("Workspace session expired. Please reopen your workspace.", 401);
   }
 
   const payload = await readJson(response);

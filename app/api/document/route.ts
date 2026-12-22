@@ -1,21 +1,6 @@
-import { getSupabaseClient } from "@/lib/supabase";
+// Legacy singular endpoint: use the same session guard and scoped query.
+import { GET as getDocuments } from "../documents/route";
 
-export async function GET() {
-  try {
-    const supabase = getSupabaseClient();
-    const { data, error } = await supabase.from("documents").select("*");
-
-    if (error) {
-      return Response.json({ error: error.message }, { status: 500 });
-    }
-
-    return Response.json(data ?? []);
-  } catch (error) {
-    console.error("Failed to list documents:", error);
-
-    return Response.json(
-      { error: "Failed to load documents" },
-      { status: 500 },
-    );
-  }
+export async function GET(request: Request) {
+  return getDocuments(request);
 }

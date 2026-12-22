@@ -1,31 +1,24 @@
 import { getSupabaseClient } from "@/lib/supabase";
+import { requireSession, sessionErrorResponse, NO_STORE } from "@/lib/session";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const supabase = getSupabaseClient();
-    const { data, error } = await supabase
+    const sessionId = await requireSession(request);
+    const { data, error } = await getSupabaseClient()
       .from("documents")
-      .select("*")
+      .select("id, filename, file_type, created_at")
+      .eq("session_id", sessionId)
       .order("created_at", { ascending: false });
 
-    if (error) {
-      // Older schemas may not have created_at; fall back to an unordered select.
-      const fallback = await supabase.from("documents").select("*");
-
-      if (fallback.error) {
-        return Response.json({ error: fallback.error.message }, { status: 500 });
-      }
-
-      return Response.json(fallback.data ?? []);
-    }
-
-    return Response.json(data ?? []);
+    if (error) throw error;
+    return Response.json(data ?? [], { headers: NO_STORE });
   } catch (error) {
+    const response = sessionErrorResponse(error);
+    if (response) return response;
     console.error("Failed to list documents:", error);
-
     return Response.json(
       { error: "Failed to load documents" },
-      { status: 500 },
+      { status: 500, headers: NO_STORE },
     );
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { endWorkspace, renewWorkspace } from "@/lib/session-client";
 import { ChatPanel } from "@/components/chat-panel";
 import { ConversationPrintReport } from "@/components/conversation-print-report";
 import { DocumentUpload } from "@/components/document-upload";
@@ -69,6 +70,7 @@ function buildChatHistory(messages: ChatMessage[]): ChatHistoryMessage[] {
 }
 
 export function OpsRecallApp() {
+  const [isEndingWorkspace, setIsEndingWorkspace] = useState(false);
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("chat");
   const [memberDocuments, setMemberDocuments] = useState<KnowledgeDocument[]>(
     [],
@@ -132,12 +134,37 @@ export function OpsRecallApp() {
 
   useEffect(() => {
     void refreshDocuments();
+    const heartbeat = window.setInterval(() => {
+      void renewWorkspace().catch(() => {
+        // Transient failures can recover on the next request/heartbeat.
+      });
+    }, 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void renewWorkspace().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(heartbeat);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
+
+  async function handleEndWorkspace() {
+    if (isEndingWorkspace) return;
+    if (!window.confirm("End this workspace and delete all documents and embeddings in this session?")) return;
+    setIsEndingWorkspace(true);
+    try {
+      await endWorkspace();
+    } catch (error) {
+      setUploadErrorMessage(getApiErrorMessage(error, "Could not end your workspace"));
+      setIsEndingWorkspace(false);
+    }
+  }
 
   async function handleFilesSelected(fileList: FileList | File[]) {
     const selectedFiles = Array.from(fileList);
 
-    if (selectedFiles.length === 0 || isUploadInProgress) {
+    if (selectedFiles.length === 0 || isUploadInProgress || isEndingWorkspace) {
       return;
     }
 
@@ -224,7 +251,7 @@ export function OpsRecallApp() {
       (document) => document.id === documentId,
     );
 
-    if (!documentToRemove || removingDocumentId) {
+    if (!documentToRemove || removingDocumentId || isEndingWorkspace) {
       return;
     }
 
@@ -256,7 +283,7 @@ export function OpsRecallApp() {
   async function handleSendChatMessage(messageOverride?: string) {
     const question = (messageOverride ?? composerMessage).trim();
 
-    if (!question || isChatRequestInFlight) {
+    if (!question || isChatRequestInFlight || isEndingWorkspace) {
       return;
     }
 
@@ -305,7 +332,7 @@ export function OpsRecallApp() {
   async function handleDirectSearch() {
     const trimmedSearchQuery = searchQuery.trim();
 
-    if (!trimmedSearchQuery || searchStatus === "loading") {
+    if (!trimmedSearchQuery || searchStatus === "loading" || isEndingWorkspace) {
       return;
     }
 
@@ -387,6 +414,20 @@ export function OpsRecallApp() {
           <aside className="flex max-h-[32%] shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain lg:max-h-none lg:h-full lg:w-96 lg:overflow-y-auto">
             {/* <MemberCard documentCount={readyMemberDocuments.length} /> */}
             <div className="rounded-2xl border border-border bg-surface p-4 shadow-panel lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:p-5">
+              <div className="mb-4 flex items-center justify-between gap-2 border-b border-border pb-3">
+                <div>
+                  <p className="text-xs font-medium text-foreground">Temporary workspace</p>
+                  <p className="mt-1 text-xs text-muted">Docs expire after 15 minutes without activity.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleEndWorkspace()}
+                  disabled={isEndingWorkspace || isUploadInProgress || isChatRequestInFlight || searchStatus === "loading" || Boolean(removingDocumentId) || documentsStatus === "loading"}
+                  className="shrink-0 rounded-lg border border-border px-2 py-1.5 text-xs font-medium text-danger-text disabled:opacity-50"
+                >
+                  {isEndingWorkspace ? "Ending…" : "End workspace"}
+                </button>
+              </div>
               <DocumentUpload
                 documents={memberDocuments}
                 documentsStatus={documentsStatus}
