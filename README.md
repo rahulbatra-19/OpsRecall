@@ -1,36 +1,370 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# OpsRecall
 
-## Getting Started
+**Chat with your business knowledge, not just a generic chatbot.**
 
-First, run the development server:
+OpsRecall is a lightweight, source-grounded knowledge assistant for internal business documentation. Upload API guides, SOPs, troubleshooting documents, incident reports or support policies, then ask questions in natural language and inspect the passages used to generate each answer.
+
+I built OpsRecall as a practical learning project to explore retrieval-augmented generation (RAG), PostgreSQL, Supabase, vector search and full-stack Next.js. The aim is a useful, understandable MVP rather than a production SaaS platform.
+
+## What it can do
+
+- Upload and extract text from **PDF, TXT and Markdown** files.
+- Manage an uploaded document library: list and delete documents.
+- Detect exact duplicate uploads using a SHA-256 content hash.
+- Split extracted text into overlapping chunks, preserving page/section metadata when available.
+- Generate and store 768-dimensional Gemini embeddings in PostgreSQL with pgvector.
+- Search semantically, with optional hybrid keyword + vector search when its database migration is installed.
+- Ask follow-up questions using the current conversation's history.
+- Generate context-grounded answers and display numbered source references, filenames and retrieved passages.
+- Use a separate search mode with optional document filtering.
+- Export the current conversation using the browser's print / Save as PDF dialog.
+
+The UI exposes a chat and a search workspace at `/workspace`. Conversations are session-local React state; the uploaded document library persists in Supabase. There is no authentication, multi-tenancy or billing in this MVP.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Next.js workspace"] --> API["Next.js route handlers"]
+    API --> ING["Ingestion pipeline"]
+    ING --> EMB["Gemini embeddings"]
+    ING --> DB[("Supabase PostgreSQL + pgvector")]
+    API --> CHAT["Chat orchestration"]
+    CHAT --> REWRITE["Gemini query rewriting"]
+    CHAT --> RET["Retrieval"]
+    RET --> EMB
+    RET --> DB
+    CHAT --> GEN["Gemini answer generation"]
+    GEN --> CHAT
+    CHAT --> API
+    API --> UI
+```
+
+### Ingestion
+
+```mermaid
+flowchart TD
+    A["Upload file"] --> B["Validate type, size and hash"]
+    B --> C["Extract text and metadata"]
+    C --> D["Chunk text with overlap"]
+    D --> E["Generate embeddings in batches"]
+    E --> F["Insert document metadata"]
+    F --> G["Bulk insert chunks and vectors"]
+```
+
+Each document is split into roughly 1,000-character chunks with 150-character overlap. Chunk boundaries prefer whitespace, and PDF pages and Markdown heading sections are retained in metadata. Embeddings are generated in batches of ten. The original PDF binary is not stored by this pipeline; the extracted content and metadata are stored.
+
+### Retrieval and answer generation
+
+```mermaid
+flowchart TD
+    A["Question + recent chat history"] --> B["Rewrite follow-up as standalone question"]
+    B --> C["Generate query embedding"]
+    C --> D{"Hybrid RPC installed?"}
+    D -->|Yes| E["Vector + full-text retrieval, RRF ranking"]
+    D -->|No, PGRST202| F["Vector-only RPC"]
+    E --> G["Top 5 chunks with metadata"]
+    F --> G
+    G --> H["Construct numbered source context"]
+    H --> I["Gemini generates structured JSON"]
+    I --> J["Validate response and citation IDs"]
+    J --> K["Answer or unsupported-answer message + sources"]
+```
+
+Hybrid search combines semantic similarity with lexical matching. Reciprocal Rank Fusion (RRF) combines the two ranked lists; it is not a probability of answer correctness. The application preserves the existing cosine-similarity response field. The hybrid endpoint is attempted first, with a vector-only fallback specifically when the new RPC cannot be found. Other database errors are surfaced rather than silently hidden.
+
+## Technology stack
+
+| Layer | Technology |
+| --- | --- |
+| Application | Next.js App Router, React, TypeScript |
+| Styling | Tailwind CSS |
+| Backend | Next.js route handlers |
+| Database | Supabase PostgreSQL |
+| Vector retrieval | pgvector, cosine distance |
+| Optional lexical retrieval | PostgreSQL full-text search, GIN |
+| Embeddings | Google Gemini SDK — configured model `gemini-embedding-2`, 768 output dimensions |
+| Generation and query rewriting | Google Gemini SDK — configured model `gemini-3.5-flash-lite` |
+| Text extraction | pdf-parse, native Buffer text decoding |
+| Validation | Zod, TypeScript |
+| Deployment target | Vercel |
+
+Model identifiers and dimensionality above are the values configured in the source code; validate API availability and quotas for your own Gemini account.
+
+## Project structure
+
+```text
+opsrecall/
+├── app/
+│   ├── page.tsx                      # Landing page
+│   ├── workspace/page.tsx            # Chat and search workspace
+│   └── api/
+│       ├── ingest/route.ts            # Upload, extract, embed, store
+│       ├── chat/route.ts              # Validate and answer a question
+│       └── documents/
+│           ├── route.ts              # List documents
+│           └── [id]/route.ts         # Delete a document and its chunks
+├── components/
+│   ├── ops-recall-app.tsx            # Workspace state and orchestration
+│   ├── document-upload.tsx
+│   ├── chat-panel.tsx
+│   ├── search-panel.tsx
+│   └── conversation-print-report.tsx
+├── lib/
+│   ├── api.ts                       # Centralized client API calls
+│   ├── supabase.ts                   # Server-only database client
+│   ├── gemini.ts                     # Server-only Gemini client
+│   ├── extractions.ts
+│   ├── chunking.ts
+│   ├── embeddings.ts
+│   ├── ingestion.ts
+│   ├── retrieval.ts
+│   ├── query-rewriting.ts
+│   ├── generation.ts
+│   ├── chat.ts
+│   └── schemas/chat.ts
+├── next.config.ts
+└── README.md
+```
+
+## Database design
+
+```mermaid
+erDiagram
+    DOCUMENTS ||--o{ DOCUMENT_CHUNKS : contains
+    DOCUMENTS {
+        uuid id PK
+        text filename
+        text file_type
+        text content_hash UK
+        timestamptz created_at
+    }
+    DOCUMENT_CHUNKS {
+        uuid id PK
+        uuid document_id FK
+        text content
+        integer chunk_index
+        vector embedding
+        jsonb metadata
+    }
+```
+
+The intended schema uses a foreign key with cascading deletion, a unique content hash on documents, a unique document/chunk-index pair, and a 768-dimensional vector column. The optional hybrid migration adds a generated `content_tsv` column plus a GIN index.
+
+## Getting started
+
+### 1. Install dependencies
+
+Use Node.js 22 LTS (recommended for local development), a Supabase project and a Gemini API key.
+
+```bash
+git clone https://github.com/rahulbatra-19/OpsRecall-.git
+cd OpsRecall-
+npm install
+```
+
+The source imports Zod. If your checkout does not declare it as a direct dependency, install it explicitly with `npm install zod` and commit the dependency manifest and lockfile.
+
+### 2. Create the database
+
+For a **fresh** Supabase project, open SQL Editor and run the baseline SQL below. If you already have an OpsRecall database, do not recreate or drop your tables; inspect your existing schema and use an additive migration instead.
+
+<details>
+<summary>Baseline PostgreSQL schema and vector-only RPC</summary>
+
+```sql
+create schema if not exists extensions;
+create extension if not exists vector with schema extensions;
+
+create table public.documents (
+  id uuid primary key default gen_random_uuid(),
+  filename text not null,
+  file_type text not null check (file_type in ('pdf', 'txt', 'md')),
+  content_hash text not null unique,
+  created_at timestamptz not null default now()
+);
+
+create table public.document_chunks (
+  id uuid primary key default gen_random_uuid(),
+  document_id uuid not null
+    references public.documents(id) on delete cascade,
+  content text not null,
+  chunk_index integer not null,
+  embedding extensions.vector(768) not null,
+  metadata jsonb not null default '{}'::jsonb,
+  unique (document_id, chunk_index)
+);
+
+create index document_chunks_embedding_hnsw_idx
+  on public.document_chunks
+  using hnsw (embedding extensions.vector_cosine_ops);
+
+create or replace function public.match_document_chunks(
+  query_embedding extensions.vector(768),
+  match_count integer default 5,
+  filter_document_id uuid default null
+)
+returns table (
+  id uuid,
+  document_id uuid,
+  filename text,
+  content text,
+  chunk_index integer,
+  similarity double precision,
+  metadata jsonb
+)
+language sql
+stable
+security invoker
+set search_path = pg_catalog, public, extensions
+as $$
+  select dc.id, dc.document_id, d.filename, dc.content,
+    dc.chunk_index,
+    (1 - (dc.embedding <=> query_embedding))::double precision,
+    dc.metadata
+  from public.document_chunks dc
+  join public.documents d on d.id = dc.document_id
+  where filter_document_id is null
+     or dc.document_id = filter_document_id
+  order by dc.embedding <=> query_embedding
+  limit greatest(match_count, 1);
+$$;
+
+alter table public.documents enable row level security;
+alter table public.document_chunks enable row level security;
+
+revoke all on table public.documents, public.document_chunks
+  from public, anon, authenticated;
+grant select, insert, update, delete
+  on table public.documents, public.document_chunks to service_role;
+
+revoke all on function public.match_document_chunks(
+  extensions.vector, integer, uuid
+) from public, anon, authenticated;
+grant execute on function public.match_document_chunks(
+  extensions.vector, integer, uuid
+) to service_role;
+
+notify pgrst, 'reload schema';
+```
+
+</details>
+
+The standalone database schema and hybrid migration are not yet present on the reviewed default branch. The [draft hybrid migration PR](https://github.com/rahulbatra-19/OpsRecall-/pull/1) contains an additive SQL reference. Vector-only retrieval remains functional when the hybrid RPC is unavailable. Verify the migration against your actual schema before applying it.
+
+### 3. Configure environment variables
+
+Create `.env.local` at the project root:
+
+```dotenv
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SECRET_KEY=your-server-only-secret-key
+GEMINI_API_KEY=your-gemini-api-key
+```
+
+These names match the server-side clients. Use a Supabase secret key with the baseline permissions above. Do not add `NEXT_PUBLIC_` or commit the actual values.
+
+### 4. Run locally
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000/workspace.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+To verify the production build:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm run start
+```
 
-## Learn More
+### 5. Deploy on Vercel
 
-To learn more about Next.js, take a look at the following resources:
+Import the repository, select the Next.js framework preset, and configure the same environment variables in the Vercel project settings. Vercel hosts the frontend and Next.js route handlers together; Supabase remains the separate database.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The current ingestion handler allows files up to 5 MiB and 100 chunks. Vercel's standard request-size limit is smaller (4.5 MB including multipart overhead), so use a conservative 4 MB upload cap for a hosted demo. Keep the PDF parser in the Node.js runtime. Deploy only sample data or protect all deployment URLs; public unauthenticated routes can expose documents and consume API quota.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## HTTP API
 
-## Deploy on Vercel
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/documents` | List uploaded document metadata |
+| POST | `/api/ingest` | Multipart upload with a `file` field |
+| DELETE | `/api/documents/:id` | Delete document and chunks |
+| POST | `/api/chat` | Ask a question, optionally scoped to a document |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Example chat request:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```json
+{
+  "question": "How do we handle API rate limits?",
+  "history": []
+}
+```
+
+A chat response contains `answer`, `answerFound` and `sources`. Source records include citation ID, document ID, filename, chunk content/index, similarity and available page or section metadata. Follow-up requests send prior conversation messages; direct search sends an empty history and can provide `documentId`.
+
+## Quick demo and evaluation
+
+Create a non-sensitive file called `sample-api-guide.md` with the following content, then upload it:
+
+```markdown
+# Acme Integration Guide (fictional)
+## API rate limits
+If the Acme API returns HTTP 429, use exponential backoff and honor the
+Retry-After header when present. Retry up to three times.
+## Authentication
+Use OAuth 2.0 with a short-lived access token. Refresh the token when it expires.
+```
+
+Create another file, `sample-refund-policy.md`:
+
+```markdown
+# Acme Refund Policy (fictional)
+A refund can be requested within 30 days of purchase.
+Approved refunds are processed within seven business days.
+```
+
+Try these queries:
+
+| Query | Expected source / result |
+| --- | --- |
+| What should we do when the API returns 429? | API guide; backoff, Retry-After, up to three retries |
+| How is an expired access token handled? | API guide; refresh the token |
+| What is the refund period? | Refund policy; 30 days |
+| How long does processing take? (after refund question) | Refund policy; seven business days |
+| What is the CEO's birthday? | Unsupported answer; no invented information |
+| Summarize the integration guide | Grounded overview; clearly state incomplete coverage if necessary |
+
+For a small retrieval evaluation, record whether any of the first three retrieved chunks belongs to the expected document for each factual query. Compute Hit@3 = successful queries / total supported queries. Keep unsupported-answer and citation checks separate from retrieval scoring. The table is a test plan, not a claimed benchmark; actual results have not been measured here.
+
+## Engineering choices and current limitations
+
+- **Simple, synchronous ingestion:** easy to trace, but long files can time out. Exact byte hashing detects exact duplicates, not equivalent content in different files.
+- **Overlapping character chunks:** straightforward and preserves provenance, but not fully token- or sentence-aware. Scanned image-only PDFs require OCR, which is not implemented.
+- **Grounded generation:** structured responses and citation-ID checks reduce unsupported answers, but cannot prove that every claim is entailed by a passage.
+- **Hybrid search:** retrieval client and fallback are implemented; actual hybrid execution requires the corresponding SQL migration in the database. Verify it using live queries.
+- **Conversation context:** query rewriting keeps follow-ups understandable; chat is not persisted, and the request schema caps history at 40 messages.
+- **Summaries:** the generation prompt supports summaries from retrieved passages; full-document retrieval and long-document summarization are not yet implemented.
+- **Security:** single-user demonstration, no in-app authentication, per-user isolation or robust abuse controls. Avoid confidential documents in an unprotected deployment. API key secrecy alone is not authorization.
+- **Reliability:** ingestion cleanup and deletion use multiple database operations, not one atomic transaction. Production use would benefit from transactional ingestion, retries, monitoring and access control.
+
+### Next steps
+
+- [ ] Run and record retrieval evaluation (Hit@3, supported/unsupported answers and citation correctness).
+- [ ] Verify the hybrid SQL migration and commit the actual schema.
+- [ ] Add document-aware summary retrieval and context-budget handling.
+- [ ] Add streaming responses and improve error handling and citation verification.
+- [ ] Add authentication / authorization before handling private business data.
+- [ ] Explore MCP as an optional interface to the finished knowledge search.
+
+## References
+
+- [Supabase: AI and vector search](https://supabase.com/docs/guides/ai)
+- [Supabase: hybrid search](https://supabase.com/docs/guides/ai/hybrid-search)
+- [pgvector](https://github.com/pgvector/pgvector)
+- [Google Gemini API](https://ai.google.dev/gemini-api/docs)
+- [Next.js route handlers](https://nextjs.org/docs/app/getting-started/route-handlers)
+
+Built as an AI engineering learning project by [Rahul Batra](https://github.com/rahulbatra-19).
