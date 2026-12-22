@@ -64,10 +64,10 @@ export function DocumentUpload({
     <section className="flex h-full flex-col gap-5">
       <div>
         <h2 className="text-sm font-semibold tracking-tight text-foreground">
-          Member documents
+          Your documents
         </h2>
         <p className="mt-1 text-sm leading-6 text-muted">
-          Upload PDF, TXT, or Markdown files this member can chat with.
+          Upload PDF, TXT, or Markdown files to chat with in this workspace.
         </p>
       </div>
 

@@ -4,42 +4,22 @@ interface ChatComposerProps {
   composerMessage: string;
   isSendingMessage: boolean;
   disabled?: boolean;
-  suggestedQuestions: readonly string[];
   onComposerMessageChange: (message: string) => void;
   onSendMessage: () => void;
-  onSuggestedQuestionSelect: (question: string) => void;
 }
 
 export function ChatComposer({
   composerMessage,
   isSendingMessage,
   disabled = false,
-  suggestedQuestions,
   onComposerMessageChange,
   onSendMessage,
-  onSuggestedQuestionSelect,
 }: ChatComposerProps) {
   const hasMessageToSend =
     composerMessage.trim().length > 0 && !isSendingMessage && !disabled;
 
   return (
     <div className="border-t border-border bg-surface p-2.5 sm:p-4">
-      {suggestedQuestions.length > 0 ? (
-        <div className="mb-2 flex gap-2 overflow-x-auto overscroll-contain pb-0.5 sm:mb-3">
-          {suggestedQuestions.map((suggestedQuestion) => (
-            <button
-              key={suggestedQuestion}
-              type="button"
-              disabled={isSendingMessage || disabled}
-              onClick={() => onSuggestedQuestionSelect(suggestedQuestion)}
-              className="shrink-0 rounded-full border border-border bg-surface-muted px-3 py-1.5 text-left text-xs text-muted hover:border-accent hover:text-foreground disabled:opacity-50"
-            >
-              {suggestedQuestion}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
       <form
         className="flex items-end gap-2 rounded-2xl border border-border bg-surface-muted p-2"
         onSubmit={(event) => {

@@ -36,7 +36,7 @@ export function SearchInput({
         type="search"
         value={searchQuery}
         onChange={(event) => onSearchQueryChange(event.target.value)}
-        placeholder="How do we handle HubSpot API rate limits?"
+        placeholder="Ask a question about your documents"
         disabled={isSearching || disabled}
         className="min-w-0 flex-1 rounded-lg border border-transparent bg-surface px-3 py-2.5 text-sm text-foreground outline-none placeholder:text-muted-soft focus:border-accent"
       />

@@ -27,7 +27,6 @@ import {
   formatUnsupportedFileMessage,
   partitionFilesBySupportedType,
 } from "@/lib/document-upload-helpers";
-import { SUGGESTED_MEMBER_QUESTIONS } from "@/lib/suggested-questions";
 import type {
   ChatHistoryMessage,
   ChatMessage,
@@ -37,21 +36,19 @@ import type {
   SearchStatus,
   WorkspaceMode,
 } from "@/lib/types";
-import { WORKSPACE_MEMBER } from "@/lib/workspace-member";
 
 const WELCOME_MESSAGE_ID = "chat-welcome";
 
 const NO_DOCUMENTS_CHAT_REPLY =
-  "I do not have any documents yet. Ask your admin to upload company knowledge before we continue.";
+  "I do not have any documents yet. Upload knowledge before we continue.";
 
 function buildWelcomeMessage(): ChatMessage {
-  const memberFirstName = WORKSPACE_MEMBER.name.split(" ")[0];
-
   return {
     id: WELCOME_MESSAGE_ID,
     role: "assistant",
     createdAt: "2026-12-20T10:05:00.000Z",
-    content: `Hi ${memberFirstName} — I'm your OpsRecall assistant. I answer questions using the documents your team has shared with you. Ask about policies, SOPs, API guides, or anything else in your knowledge library.`,
+    content:
+      "Hi — I'm your OpsRecall assistant. I answer questions using the documents in this workspace. Ask about policies, SOPs, API guides, or anything else in your knowledge library.",
     status: "complete",
   };
 }
@@ -348,11 +345,6 @@ export function OpsRecallApp() {
     }
   }
 
-  function handleSuggestedQuestionSelect(suggestedQuestion: string) {
-    setComposerMessage(suggestedQuestion);
-    void handleSendChatMessage(suggestedQuestion);
-  }
-
   function handleNewChat() {
     if (isChatRequestInFlight) {
       return;
@@ -381,11 +373,10 @@ export function OpsRecallApp() {
   return (
     <>
       <div className="workspace-screen relative flex h-dvh flex-col overflow-hidden">
-        <SiteHeader subtitle="Member workspace" />
+        <SiteHeader subtitle="Anonymous workspace" />
 
         <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-4 overflow-hidden px-4 py-4 sm:px-6 lg:flex-row lg:gap-5 lg:py-5">
           <aside className="flex max-h-[32%] shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain lg:max-h-none lg:h-full lg:w-96 lg:overflow-y-auto">
-            {/* <MemberCard documentCount={readyMemberDocuments.length} /> */}
             <div className="rounded-2xl border border-border bg-surface p-4 shadow-panel lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:p-5">
               <p className="mb-3 text-xs text-muted">Temporary workspace. Refreshing starts a new one; documents are deleted after two hours.</p>
               <DocumentUpload
@@ -429,10 +420,8 @@ export function OpsRecallApp() {
                 isAssistantTyping={isAssistantTyping}
                 memberHasDocuments={memberHasReadyDocuments}
                 documentsAreLoading={documentsStatus === "loading"}
-                suggestedQuestions={SUGGESTED_MEMBER_QUESTIONS}
                 onComposerMessageChange={setComposerMessage}
                 onSendMessage={() => handleSendChatMessage()}
-                onSuggestedQuestionSelect={handleSuggestedQuestionSelect}
                 onNewChat={handleNewChat}
                 canExportConversation={!conversationIsEmpty}
                 onExportConversation={handleExportConversation}
@@ -453,7 +442,7 @@ export function OpsRecallApp() {
           </main>
         </div>
 
-        <SiteFooter compact tagline="OpsRecall member workspace" />
+        <SiteFooter compact tagline="OpsRecall anonymous workspace" />
       </div>
       <ConversationPrintReport
         messages={chatMessages}
