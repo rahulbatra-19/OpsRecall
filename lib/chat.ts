@@ -45,6 +45,14 @@ export async function askQuestion({
     citations.length > 0 &&
     citations.every((id) => sources.some((source) => source.citationId === id));
 
+  console.log("RAG Debug:", {
+    retrievedChunkCount: chunks.length,
+    answerFound: result.answerFound,
+    answerLength: result.answer.length,
+    citations,
+    validCitations,
+  });
+
   if (!result.answerFound || !result.answer.trim() || !validCitations) {
     return {
       answer: UNKNOWN_ANSWER,
