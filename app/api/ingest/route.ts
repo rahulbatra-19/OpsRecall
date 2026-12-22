@@ -1,7 +1,7 @@
 import { ingestDocument, IngestionError } from "@/lib/ingestion";
 import { requireWorkspace, workspaceErrorResponse, NO_STORE } from "@/lib/workspace";
 
-// export const runtime = "nodejs";
+
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 export async function POST(request: Request) {
