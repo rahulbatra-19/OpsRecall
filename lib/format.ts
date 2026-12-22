@@ -63,14 +63,6 @@ export function formatMessageTime(isoDate: string): string {
   }).format(new Date(isoDate));
 }
 
-export function formatOnboardedDate(isoDate: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(isoDate));
-}
-
 export function getDocumentKindLabel(kind: DocumentKind): string {
   switch (kind) {
     case "pdf":

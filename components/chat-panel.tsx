@@ -3,7 +3,6 @@
 import { useEffect, useRef } from "react";
 import { ChatComposer } from "@/components/chat-composer";
 import { ChatMessageBubble } from "@/components/chat-message";
-import { WORKSPACE_MEMBER } from "@/lib/workspace-member";
 import type { ChatMessage } from "@/lib/types";
 
 interface ChatPanelProps {
@@ -13,10 +12,8 @@ interface ChatPanelProps {
   isAssistantTyping: boolean;
   memberHasDocuments: boolean;
   documentsAreLoading: boolean;
-  suggestedQuestions: readonly string[];
   onComposerMessageChange: (message: string) => void;
   onSendMessage: () => void;
-  onSuggestedQuestionSelect: (question: string) => void;
   onNewChat: () => void;
   canExportConversation: boolean;
   onExportConversation: () => void;
@@ -29,10 +26,8 @@ export function ChatPanel({
   isAssistantTyping,
   memberHasDocuments,
   documentsAreLoading,
-  suggestedQuestions,
   onComposerMessageChange,
   onSendMessage,
-  onSuggestedQuestionSelect,
   onNewChat,
   canExportConversation,
   onExportConversation,
@@ -65,7 +60,7 @@ export function ChatPanel({
                 Company knowledge assistant
               </p>
               <p className="truncate text-xs text-muted">
-                Chatting with {WORKSPACE_MEMBER.name} · grounded in uploaded docs
+                Anonymous user · grounded in uploaded docs
               </p>
             </div>
           </div>
@@ -110,7 +105,7 @@ export function ChatPanel({
           <div className="rounded-xl border border-dashed border-border-strong bg-surface-muted px-4 py-6 text-center">
             <p className="text-sm font-medium text-foreground">No documents yet</p>
             <p className="mt-1 text-sm text-muted">
-              Upload knowledge for this member before starting the chat.
+              Upload knowledge before starting the chat.
             </p>
           </div>
         ) : null}
@@ -138,14 +133,8 @@ export function ChatPanel({
           composerMessage={composerMessage}
           isSendingMessage={isSendingMessage}
           disabled={!memberHasDocuments || documentsAreLoading}
-          suggestedQuestions={
-            chatMessages.some((message) => message.role === "user")
-              ? []
-              : suggestedQuestions
-          }
           onComposerMessageChange={onComposerMessageChange}
           onSendMessage={onSendMessage}
-          onSuggestedQuestionSelect={onSuggestedQuestionSelect}
         />
       </div>
     </div>
