@@ -35,11 +35,11 @@ export async function askQuestion({
 
   // 4. Generate a grounded answer.
   const result = await generateAnswer(standaloneQuestion, chunks);
-
+console.log("result", result);
   // 5. Validate citations.
-  const citations = [...result.answer.matchAll(/\[(\d+)\]/g)].map((match) =>
-    Number(match[1]),
-  );
+const citations = [
+  ...result.answer.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g),
+].flatMap((match) => match[1].split(",").map((id) => Number(id.trim())));
 
   const validCitations =
     citations.length > 0 &&
@@ -60,6 +60,15 @@ export async function askQuestion({
       sources,
     };
   }
+  const cleanAnswer = result.answer
+    .replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, "")
+    .trim();
+
+  return {
+    answer: cleanAnswer,
+    answerFound: true,
+    sources,
+  };
 
   // 6. Return final response.
   return {
