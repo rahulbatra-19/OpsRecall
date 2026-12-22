@@ -56,7 +56,7 @@ async function requestJson(
   }
 
   if (response.status === 401) {
-    handleExpiredWorkspace(token);
+    handleExpiredWorkspace();
     throw new ApiError("Workspace session expired. Please reopen your workspace.", 401);
   }
 

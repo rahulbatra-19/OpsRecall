@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
-import { createHash, randomBytes, webcrypto } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 function load(path, dependencies, exports) {
   const source = readFileSync(new URL("../" + path, import.meta.url), "utf8")
@@ -151,18 +151,9 @@ test("hybrid and missing-RPC fallback both require the validated session filter"
   }
 });
 
-test("browser token creation is shared within a tab; duplicated tabs get different tokens", async () => {
+test("one token per page; new tabs and refreshes start separate workspaces", async () => {
   const tokens = new Set();
-  const held = new Set();
   let created = 0;
-  const locks = {
-    async request(name, _options, callback) {
-      if (held.has(name)) return callback(null);
-      held.add(name);
-      try { return await callback({ name }); }
-      finally { held.delete(name); }
-    },
-  };
   const fetch = async (_url, init) => {
     if (init.method === "POST") {
       const token = (++created).toString(16).padStart(64, "0");
@@ -174,45 +165,34 @@ test("browser token creation is shared within a tab; duplicated tabs get differe
     if (init.method === "DELETE") tokens.delete(token);
     return Response.json({ active: true });
   };
-  function browserTab(storage = new Map(), supportsLocks = true) {
-    return {
-      storage,
-      client: load("lib/session-client.ts", {
-        navigator: supportsLocks ? { locks } : {},
-        crypto: webcrypto,
-        sessionStorage: {
-          getItem: key => storage.get(key) ?? null,
-          setItem: (key, value) => storage.set(key, value),
-          removeItem: key => storage.delete(key),
-        },
-        fetch,
-        window: { location: { reload() {} } },
-      }, ["getWorkspaceToken", "endWorkspace", "renewWorkspace"]),
-    };
+  function browserPage() {
+    let reloads = 0;
+    const client = load("lib/session-client.ts", {
+      fetch,
+      window: { location: { reload() { reloads++; } } },
+    }, ["getWorkspaceToken", "endWorkspace", "renewWorkspace"]);
+    return { client, reloadCount: () => reloads };
   }
-  const a = browserTab();
-  const [aToken, aAgain] = await Promise.all([a.client.getWorkspaceToken(), a.client.getWorkspaceToken()]);
+  const a = browserPage();
+  const [aToken, aAgain] = await Promise.all([
+    a.client.getWorkspaceToken(), a.client.getWorkspaceToken(),
+  ]);
   assert.equal(aToken, aAgain);
   assert.equal(created, 1);
-  // Real tab duplication can copy the browser session storage. It can't claim
-  // the same lock while the original page holds it.
-  const b = browserTab(new Map(a.storage));
+  await a.client.renewWorkspace();
+  const b = browserPage();
   const bToken = await b.client.getWorkspaceToken();
   assert.notEqual(aToken, bToken);
-  assert.equal(created, 2);
-  assert.ok([...held].every(name => !name.includes(aToken) && !name.includes(bToken)));
-  // A normal reload releases the prior document's lock; validate and reuse A.
-  const aLock = "opsrecall-workspace:" + createHash("sha256").update(aToken).digest("hex");
-  held.delete(aLock);
-  const refreshed = browserTab(a.storage);
-  assert.equal(await refreshed.client.getWorkspaceToken(), aToken);
-  assert.equal(created, 2);
+  const refreshed = browserPage();
+  const refreshedToken = await refreshed.client.getWorkspaceToken();
+  assert.notEqual(aToken, refreshedToken);
+  assert.equal(created, 3);
   await refreshed.client.endWorkspace();
-  assert.equal(tokens.has(aToken), false);
+  assert.equal(refreshed.reloadCount(), 1);
+  assert.equal(tokens.has(refreshedToken), false);
+  assert.equal(tokens.has(aToken), true);
   assert.equal(tokens.has(bToken), true);
-  assert.equal(a.storage.size, 0);
-  // Without Web Locks, never reuse a stored token; use memory only.
-  const c = browserTab(new Map(b.storage), false);
-  assert.notEqual(await c.client.getWorkspaceToken(), bToken);
-  assert.equal(c.storage.size, 0);
+  tokens.delete(bToken);
+  await b.client.renewWorkspace();
+  assert.equal(b.reloadCount(), 1);
 });

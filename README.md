@@ -272,12 +272,12 @@ Restrict the old public deployment before migrating: older application versions 
 ### Temporary workspace behavior
 
 - A new tab receives a random server-issued session token; only its SHA-256 hash is stored in PostgreSQL. The client sends the raw token in the `x-opsrecall-session` header over HTTPS. All document and search routes validate and renew the session, including the legacy singular document endpoint.
-- In browsers supporting Web Locks, the token is stored in tab-local sessionStorage and held under an exclusive lock (the lock name uses a hash). Reloads normally preserve the workspace; duplicated tabs create separate sessions. Without Web Locks or storage, use an in-memory token, so refreshing starts a new workspace.
+- The token lives only in the current page’s JavaScript memory. New tabs, duplicated tabs and full page refreshes start a new empty workspace. No cookies, localStorage, sessionStorage or locking are required. The previous session expires naturally after its last heartbeat.
 - The token expires after 15 minutes without a valid request or heartbeat. The open workspace sends a heartbeat once per minute; a suspended browser may expire. There is no reliable immediate tab-close event: closing a tab stops heartbeats, and the scheduled job deletes expired sessions, cascading to documents/chunks. End Workspace deletes the session immediately on a successful response.
 - The API never accepts a caller-supplied session UUID as authority. The retrieval RPCs require the session ID resolved from the validated token and exclude expired sessions.
 - Existing unowned documents are not automatically deleted by cleanup. Review them separately; keep the live app protected while legacy data is present. This is anonymous bearer-token authorization, not account-level authentication or protection against a same-origin XSS compromise.
 
-Verification: use two separate tabs (also duplicate a tab) and upload the same fictional file to each. Check list, chat/search, deletion with another session's document ID, reload, and End Workspace. With the SQL migration installed, direct anonymous table/RPC access must be denied. Check Cron job runs in Supabase and test expiry against fictional rows. These are verification steps, not a claim that the live database has been tested.
+Verification: use two separate tabs (also duplicate a tab) and upload the same fictional file to each. Check list, chat/search, deletion with another session's document ID, refresh (new empty workspace), and End Workspace. With the SQL migration installed, direct anonymous table/RPC access must be denied. Check Cron job runs in Supabase and test expiry against fictional rows. These are verification steps, not a claim that the live database has been tested.
 
 ### 3. Configure environment variables
 

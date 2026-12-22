@@ -417,7 +417,7 @@ export function OpsRecallApp() {
               <div className="mb-4 flex items-center justify-between gap-2 border-b border-border pb-3">
                 <div>
                   <p className="text-xs font-medium text-foreground">Temporary workspace</p>
-                  <p className="mt-1 text-xs text-muted">Docs expire after 15 minutes without activity.</p>
+                  <p className="mt-1 text-xs text-muted">Refreshing starts a new workspace. Closed workspaces expire after 15 minutes.</p>
                 </div>
                 <button
                   type="button"
