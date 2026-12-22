@@ -15,7 +15,7 @@ export class IngestionError extends Error {
   }
 }
 
-export async function ingestDocument(file: File, sessionId: string) {
+export async function ingestDocument(file: File, workspaceId: string) {
   const supabase = getSupabaseClient();
   const fileType = file.name.split(".").pop()?.toLowerCase();
 
@@ -32,7 +32,7 @@ export async function ingestDocument(file: File, sessionId: string) {
   const { data: existing, error: lookupError } = await supabase
     .from("documents")
     .select("id")
-    .eq("session_id", sessionId)
+    .eq("workspace_id", workspaceId)
     .eq("content_hash", contentHash)
     .maybeSingle();
 
@@ -75,7 +75,7 @@ export async function ingestDocument(file: File, sessionId: string) {
   const { data: document, error: documentError } = await supabase
     .from("documents")
     .insert({
-      session_id: sessionId,
+      workspace_id: workspaceId,
       filename: file.name,
       file_type: fileType,
       content_hash: contentHash,
@@ -111,7 +111,7 @@ export async function ingestDocument(file: File, sessionId: string) {
       .from("documents")
       .delete()
       .eq("id", document.id)
-      .eq("session_id", sessionId);
+      .eq("workspace_id", workspaceId);
 
     if (cleanupError) {
       console.error("Ingestion cleanup failed", cleanupError);

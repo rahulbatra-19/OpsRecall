@@ -19,7 +19,7 @@ I built OpsRecall as a practical learning project to explore retrieval-augmented
 - Use a separate search mode with optional document filtering.
 - Export the current conversation using the browser's print / Save as PDF dialog.
 
-The UI exposes a chat and a search workspace at `/workspace`. Conversations are tab-local React state. Each visitor gets a temporary, anonymous workspace: a server-issued bearer token identifies the session, document access is scoped server-side, and Supabase removes expired sessions and their documents. There are no user accounts or billing.
+The UI exposes a chat and a search workspace at `/workspace`. Conversations are tab-local React state. Each page generates a private random workspace ID in memory. The Next.js server scopes document access to its hash, and Supabase deletes managed documents two hours after upload. There are no user accounts or billing.
 
 ## Architecture
 
@@ -99,7 +99,6 @@ opsrecall/
 │   ├── page.tsx                      # Landing page
 │   ├── workspace/page.tsx            # Chat and search workspace
 │   └── api/
-│       ├── session/route.ts           # Create, renew and end sessions
 │       ├── ingest/route.ts            # Upload, extract, embed, store
 │       ├── chat/route.ts              # Validate and answer a question
 │       └── documents/
@@ -113,8 +112,7 @@ opsrecall/
 │   └── conversation-print-report.tsx
 ├── lib/
 │   ├── api.ts                       # Centralized client API calls
-│   ├── session.ts                   # Validate server-side session ownership
-│   ├── session-client.ts            # Tab-local token and lifecycle
+│   ├── workspace.ts                 # Validate and hash the browser workspace ID
 │   ├── supabase.ts                   # Server-only database client
 │   ├── gemini.ts                     # Server-only Gemini client
 │   ├── extractions.ts
@@ -134,20 +132,13 @@ opsrecall/
 
 ```mermaid
 erDiagram
-    SESSIONS ||--o{ DOCUMENTS : owns
     DOCUMENTS ||--o{ DOCUMENT_CHUNKS : contains
-    SESSIONS {
-        uuid id PK
-        text token_hash UK
-        timestamptz last_seen_at
-        timestamptz expires_at
-    }
     DOCUMENTS {
         uuid id PK
         text filename
         text file_type
         text content_hash
-        uuid session_id FK
+        text workspace_id
         timestamptz created_at
     }
     DOCUMENT_CHUNKS {
@@ -160,7 +151,7 @@ erDiagram
     }
 ```
 
-The baseline schema uses cascading foreign keys, a unique content hash, a unique document/chunk-index pair, and 768-dimensional vectors. The session migration adds a `sessions` parent table, a session foreign key on documents, per-session content hash uniqueness, and a generated `content_tsv` column plus a GIN index. Legacy rows with a NULL session remain unassigned and are excluded from the workspace.
+The baseline schema uses cascading foreign keys, a unique content hash, a unique document/chunk-index pair, and 768-dimensional vectors. The workspace migration adds a single ownership column, `documents.workspace_id` (the SHA-256 hash of the browser ID), per-workspace content hash uniqueness, and full-text search prerequisites. Legacy rows with a NULL workspace remain unassigned and are excluded from every new workspace.
 
 ## Getting started
 
@@ -263,21 +254,21 @@ notify pgrst, 'reload schema';
 
 **Required for this version:** After the baseline schema (or on an existing database), execute these files in order in the Supabase SQL Editor:
 
-1. [Session isolation migration](supabase/migrations/20261222_session_isolation.sql). Creates session-scoped RPCs, removes legacy unscoped function access, enables RLS and preserves unowned existing documents without exposing them to new visitors.
-2. [Session cleanup job](supabase/migrations/20261222_z_session_cleanup.sql). Schedules expired-session deletion every minute. Enable Supabase Cron through Integrations if required.
-3. Optionally run [the rollback-only SQL isolation check](supabase/tests/session_isolation.sql) to verify session-scoped retrieval, duplicates, expiration and cascade cleanup.
+1. [Workspace isolation migration](supabase/migrations/20261222100100_workspace_isolation.sql). Adds the ownership column, per-workspace duplicate detection, scoped retrieval RPCs and server-only permissions.
+2. [Workspace cleanup job](supabase/migrations/20261222100200_workspace_cleanup.sql). Runs every minute and deletes managed documents uploaded at least two hours ago. Enable Supabase Cron through Integrations if required.
+3. Optionally run [the rollback-only SQL check](supabase/tests/workspace_isolation.sql) to verify isolation, duplicate detection and cascade cleanup.
 
-Restrict the old public deployment before migrating: older application versions do not validate sessions. Deploy the new application after the migration, using a server-only Supabase secret key. Do not reopen public access until the two-session checks below pass. Do not apply older unscoped hybrid migrations afterward.
+Restrict the old public deployment before migrating; it does not isolate document access. Deploy the new application after the migration, using the server-only Supabase secret key. Verify isolation before allowing public access again. Do not run the superseded session migrations or older unscoped retrieval functions.
 
 ### Temporary workspace behavior
 
-- A new tab receives a random server-issued session token; only its SHA-256 hash is stored in PostgreSQL. The client sends the raw token in the `x-opsrecall-session` header over HTTPS. All document and search routes validate and renew the session, including the legacy singular document endpoint.
-- The token lives only in the current page’s JavaScript memory. New tabs, duplicated tabs and full page refreshes start a new empty workspace. No cookies, localStorage, sessionStorage or locking are required. The previous session expires naturally after its last heartbeat.
-- The token expires after 15 minutes without a valid request or heartbeat. The open workspace sends a heartbeat once per minute; a suspended browser may expire. There is no reliable immediate tab-close event: closing a tab stops heartbeats, and the scheduled job deletes expired sessions, cascading to documents/chunks. End Workspace deletes the session immediately on a successful response.
-- The API never accepts a caller-supplied session UUID as authority. The retrieval RPCs require the session ID resolved from the validated token and exclude expired sessions.
-- Existing unowned documents are not automatically deleted by cleanup. Review them separately; keep the live app protected while legacy data is present. This is anonymous bearer-token authorization, not account-level authentication or protection against a same-origin XSS compromise.
+- The frontend's centralized API client generates a private UUID using `crypto.randomUUID()` and holds it in JavaScript memory. Every API request includes it in the `x-opsrecall-workspace` header.
+- All Next.js document and chat endpoints validate and hash this ID. They use the hash as the ownership filter. No workspace/session creation API, session table, cookies, browser storage, heartbeat or user accounts.
+- New tabs, duplicated tabs and full refreshes start with a new ID and cannot retrieve the previous workspace's documents. The old records remain in the database until scheduled cleanup.
+- Each managed document is deleted two hours after upload (usually within the next minute, assuming Cron is running). The existing cascading foreign key deletes all its chunks and embeddings. Active tabs also lose expired documents; normal manual deletion works immediately. Legacy unowned rows are hidden and preserved.
+- This is anonymous bearer-token isolation: someone who obtains the private ID can use that workspace. Use HTTPS, keep the ID private, and do not log it. This is not account-level authentication, protection from XSS, or API quota protection.
 
-Verification: use two separate tabs (also duplicate a tab) and upload the same fictional file to each. Check list, chat/search, deletion with another session's document ID, refresh (new empty workspace), and End Workspace. With the SQL migration installed, direct anonymous table/RPC access must be denied. Check Cron job runs in Supabase and test expiry against fictional rows. These are verification steps, not a claim that the live database has been tested.
+Verify with two browser tabs: upload the same fictional file, list/search in each, try deleting the other's document ID, then refresh to see an empty workspace. Verify the rollback-only SQL test and scheduled cleanup before opening the new deployment publicly.
 
 ### 3. Configure environment variables
 
@@ -302,7 +293,7 @@ Open http://localhost:3000/workspace.
 Run the dependency-mocked isolation checks (Node.js 22.13+ or 24):
 
 ```bash
-node --test tests/session-isolation.test.mjs
+node --test tests/workspace-isolation.test.mjs
 ```
 
 To verify the production build:
@@ -316,21 +307,18 @@ npm run start
 
 Import the repository, select the Next.js framework preset, and configure the same environment variables in the Vercel project settings. Vercel hosts the frontend and Next.js route handlers together; Supabase remains the separate database.
 
-The ingestion handler allows files up to 4 MiB and 100 chunks; Vercel's standard limit is 4.5 MB including multipart overhead. The PDF parser uses Node.js. Use sample data and protect the deployment until session isolation is verified; anonymous sessions do not prevent API quota abuse.
+The ingestion handler retains its existing 5 MB file limit and 100-chunk limit; the Vercel request body limit may be lower. The PDF parser uses Node.js. Use sample data and protect the deployment until workspace isolation is verified; anonymous workspaces do not prevent API quota abuse.
 
 ## HTTP API
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| POST | `/api/session` | Start an anonymous session and obtain its token |
-| PATCH | `/api/session` | Validate and renew the session |
-| DELETE | `/api/session` | End the current workspace and delete its documents |
-| GET | `/api/documents` | List the current session's uploaded document metadata |
+| GET | `/api/documents` | List the current workspace's uploaded document metadata |
 | POST | `/api/ingest` | Multipart upload with a `file` field |
 | DELETE | `/api/documents/:id` | Delete document and chunks |
 | POST | `/api/chat` | Ask a question, optionally scoped to a document |
 
-Except session creation, these routes require an `x-opsrecall-session` header containing the session token. The client sets it automatically.
+These routes require an `x-opsrecall-workspace` header with the private browser-generated UUID. The client sets it automatically.
 
 Example chat request body:
 
@@ -385,13 +373,13 @@ For a small retrieval evaluation, record whether any of the first three retrieve
 - **Hybrid search:** retrieval client and fallback are implemented; actual hybrid execution requires the corresponding SQL migration in the database. Verify it using live queries.
 - **Conversation context:** query rewriting keeps follow-ups understandable; chat is not persisted, and the request schema caps history at 40 messages.
 - **Summaries:** the generation prompt supports summaries from retrieved passages; full-document retrieval and long-document summarization are not yet implemented.
-- **Security:** temporary workspaces use anonymous session tokens and server-side ownership checks, not user accounts. No robust abuse controls, rate limits or production-grade access management. Avoid confidential documents in an unprotected deployment; verify isolation first.
+- **Security:** temporary workspaces use private workspace IDs and server-side ownership checks, not user accounts. No robust abuse controls, rate limits or production-grade access management. Avoid confidential documents in an unprotected deployment; verify isolation first.
 - **Reliability:** ingestion cleanup and deletion use multiple database operations, not one atomic transaction. Production use would benefit from transactional ingestion, retries, monitoring and access control.
 
 ### Next steps
 
 - [ ] Run and record retrieval evaluation (Hit@3, supported/unsupported answers and citation correctness).
-- [ ] Verify the session/hybrid migrations, cron cleanup and cross-session isolation in the live project.
+- [ ] Verify the workspace/hybrid migrations, cron cleanup and cross-workspace isolation in the live project.
 - [ ] Add document-aware summary retrieval and context-budget handling.
 - [ ] Add streaming responses and improve error handling and citation verification.
 - [ ] Add authentication / authorization before handling private business data.

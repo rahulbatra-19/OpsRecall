@@ -1,4 +1,4 @@
-// Legacy singular endpoint: use the same session guard and scoped query.
+// Legacy singular endpoint: use the same workspace guard and scoped query.
 import { GET as getDocuments } from "../documents/route";
 
 export async function GET(request: Request) {

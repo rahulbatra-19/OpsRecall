@@ -1,10 +1,10 @@
 import { ChatRequestSchema } from "@/lib/schemas/chat";
 import { askQuestion } from "@/lib/chat";
-import { requireSession, sessionErrorResponse, NO_STORE } from "@/lib/session";
+import { requireWorkspace, workspaceErrorResponse, NO_STORE } from "@/lib/workspace";
 
 export async function POST(request: Request) {
   try {
-    const sessionId = await requireSession(request);
+    const workspaceId = requireWorkspace(request);
     let body: unknown;
     try {
       body = await request.json();
@@ -17,10 +17,10 @@ export async function POST(request: Request) {
       return Response.json({ error: "Invalid chat request" }, { status: 400, headers: NO_STORE });
     }
 
-    // The session ID is obtained from the validated token, never from the body.
-    return Response.json(await askQuestion(parsed.data, sessionId), { headers: NO_STORE });
+    // The workspace key is derived from the private browser ID, never from the body.
+    return Response.json(await askQuestion(parsed.data, workspaceId), { headers: NO_STORE });
   } catch (error) {
-    const response = sessionErrorResponse(error);
+    const response = workspaceErrorResponse(error);
     if (response) return response;
     console.error("Chat request failed:", error);
     return Response.json(
